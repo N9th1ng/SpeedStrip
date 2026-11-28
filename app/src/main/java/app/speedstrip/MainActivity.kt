@@ -1,0 +1,604 @@
+package app.speedstrip
+
+import android.Manifest
+import android.app.Activity
+import android.app.AlertDialog
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.provider.Settings
+import android.text.Editable
+import android.text.TextWatcher
+import android.view.View
+import android.widget.AdapterView
+import android.widget.ArrayAdapter
+import android.widget.Button
+import android.widget.EditText
+import android.widget.RadioGroup
+import android.widget.SeekBar
+import android.widget.Spinner
+import android.widget.Switch
+import android.widget.TextView
+import android.widget.Toast
+import app.speedstrip.car.CarAdb
+import app.speedstrip.car.CarControl
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
+import kotlin.math.roundToInt
+
+/** Settings screen (runs on the center screen). Every change is saved immediately. */
+class MainActivity : Activity() {
+    private lateinit var prefs: Prefs
+    private lateinit var io: ExecutorService
+
+    private lateinit var switchEnabled: Switch
+    private lateinit var textStatus: TextView
+    private lateinit var buttonOverlayPermission: Button
+    private lateinit var buttonLocationPermission: Button
+    private lateinit var editLimit: EditText
+    private lateinit var editCritical: EditText
+    private lateinit var textThresholdError: TextView
+    private lateinit var swatchNormal: GradientStripView
+    private lateinit var swatchWarning: GradientStripView
+    private lateinit var swatchCritical: GradientStripView
+    private lateinit var labelNormal: TextView
+    private lateinit var labelWarning: TextView
+    private lateinit var labelCritical: TextView
+    private lateinit var labelHeight: TextView
+    private lateinit var seekHeight: SeekBar
+    private lateinit var radioSource: RadioGroup
+    private lateinit var labelSim: TextView
+    private lateinit var seekSim: SeekBar
+    private lateinit var switchUseAdb: Switch
+    private lateinit var textAdb: TextView
+    private lateinit var editFid: EditText
+    private lateinit var radioOutput: RadioGroup
+    private lateinit var spinnerDisplay: Spinner
+    private lateinit var textDisplays: TextView
+    private lateinit var labelX: TextView
+    private lateinit var seekX: SeekBar
+    private lateinit var labelY: TextView
+    private lateinit var seekY: SeekBar
+    private lateinit var labelWidth: TextView
+    private lateinit var seekWidth: SeekBar
+    private lateinit var switchCalibration: Switch
+    private lateinit var switchAutoProjection: Switch
+    private lateinit var textEvents: TextView
+
+    private var displayChoices: List<String?> = emptyList() // spinner position -> display name (null = auto)
+    private var populatingDisplays = false
+    private val liveListener: () -> Unit = { renderStatus() }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_main)
+        prefs = Prefs(this)
+        io = Executors.newSingleThreadExecutor()
+        bindViews()
+        setupEnabled()
+        setupThresholds()
+        setupColors()
+        setupHeight()
+        setupSource()
+        setupCar()
+        setupOutput()
+        setupDisplays()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        LiveState.addListener(liveListener)
+        updatePermissionButtons()
+        refreshDisplayList()
+        renderStatus()
+        remindAutostartAfterUpdate()
+        refreshAdbSystem()
+    }
+
+    /** Reads the head unit's ADB-related settings (getprop is slow-ish: off the main thread). */
+    private fun refreshAdbSystem() {
+        io.execute {
+            LiveState.adbSystem = app.speedstrip.car.AdbSystemInfo.read(this).summary()
+            LiveState.changed()
+        }
+    }
+
+    override fun onPause() {
+        LiveState.removeListener(liveListener)
+        super.onPause()
+    }
+
+    override fun onDestroy() {
+        io.shutdown()
+        super.onDestroy()
+    }
+
+    private fun bindViews() {
+        switchEnabled = findViewById(R.id.switchEnabled)
+        textStatus = findViewById(R.id.textStatus)
+        buttonOverlayPermission = findViewById(R.id.buttonOverlayPermission)
+        buttonLocationPermission = findViewById(R.id.buttonLocationPermission)
+        editLimit = findViewById(R.id.editLimit)
+        editCritical = findViewById(R.id.editCritical)
+        textThresholdError = findViewById(R.id.textThresholdError)
+        swatchNormal = findViewById(R.id.swatchNormal)
+        swatchWarning = findViewById(R.id.swatchWarning)
+        swatchCritical = findViewById(R.id.swatchCritical)
+        labelNormal = findViewById(R.id.labelNormal)
+        labelWarning = findViewById(R.id.labelWarning)
+        labelCritical = findViewById(R.id.labelCritical)
+        labelHeight = findViewById(R.id.labelHeight)
+        seekHeight = findViewById(R.id.seekHeight)
+        radioSource = findViewById(R.id.radioSource)
+        labelSim = findViewById(R.id.labelSim)
+        seekSim = findViewById(R.id.seekSim)
+        switchUseAdb = findViewById(R.id.switchUseAdb)
+        textAdb = findViewById(R.id.textAdb)
+        editFid = findViewById(R.id.editFid)
+        radioOutput = findViewById(R.id.radioOutput)
+        spinnerDisplay = findViewById(R.id.spinnerDisplay)
+        textDisplays = findViewById(R.id.textDisplays)
+        labelX = findViewById(R.id.labelX)
+        seekX = findViewById(R.id.seekX)
+        labelY = findViewById(R.id.labelY)
+        seekY = findViewById(R.id.seekY)
+        labelWidth = findViewById(R.id.labelWidth)
+        seekWidth = findViewById(R.id.seekWidth)
+        switchCalibration = findViewById(R.id.switchCalibration)
+        switchAutoProjection = findViewById(R.id.switchAutoProjection)
+        textEvents = findViewById(R.id.textEvents)
+    }
+
+    // ---- enable / permissions ----
+
+    private fun setupEnabled() {
+        switchEnabled.isChecked = prefs.enabled
+        switchEnabled.setOnCheckedChangeListener { _, checked ->
+            prefs.enabled = checked
+            if (checked) OverlayService.start(this) else OverlayService.stop(this)
+        }
+        if (prefs.enabled) OverlayService.start(this)
+
+        buttonOverlayPermission.setOnClickListener {
+            val intent = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))
+            try {
+                startActivity(intent)
+            } catch (e: Exception) {
+                toast("Экран разрешения не найден. Нажмите «Подключить ADB и выдать разрешения».")
+            }
+        }
+        buttonLocationPermission.setOnClickListener {
+            requestPermissions(
+                arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
+                REQUEST_LOCATION,
+            )
+        }
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        updatePermissionButtons()
+        if (prefs.enabled) OverlayService.refresh(this)
+    }
+
+    private fun updatePermissionButtons() {
+        buttonOverlayPermission.visibility = if (Settings.canDrawOverlays(this)) View.GONE else View.VISIBLE
+        val hasLocation = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        buttonLocationPermission.visibility = if (hasLocation) View.GONE else View.VISIBLE
+    }
+
+    // ---- thresholds ----
+
+    private fun setupThresholds() {
+        editLimit.setText(prefs.limitKmh.toString())
+        editCritical.setText(prefs.criticalKmh.toString())
+        val watcher = object : TextWatcher {
+            override fun afterTextChanged(s: Editable?) = saveThresholds()
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+        }
+        editLimit.addTextChangedListener(watcher)
+        editCritical.addTextChangedListener(watcher)
+    }
+
+    private fun saveThresholds() {
+        val limit = editLimit.text.toString().toIntOrNull()
+        val critical = editCritical.text.toString().toIntOrNull()
+        val error = StripConfig.validate(limit, critical)
+        textThresholdError.text = error.orEmpty()
+        textThresholdError.visibility = if (error == null) View.GONE else View.VISIBLE
+        if (error == null) {
+            if (prefs.limitKmh != limit) prefs.limitKmh = limit!!
+            if (prefs.criticalKmh != critical) prefs.criticalKmh = critical!!
+            renderColors()
+        }
+    }
+
+    // ---- colors ----
+
+    private fun setupColors() {
+        findViewById<View>(R.id.rowColorNormal).setOnClickListener {
+            ColorPickerDialog.show(this, "Цвет: ниже ограничения", prefs.normalColor) {
+                prefs.normalColor = it
+                renderColors()
+            }
+        }
+        findViewById<View>(R.id.rowColorWarning).setOnClickListener {
+            ColorPickerDialog.show(this, "Цвет: от ограничения до критической", prefs.warningColor) {
+                prefs.warningColor = it
+                renderColors()
+            }
+        }
+        findViewById<View>(R.id.rowColorCritical).setOnClickListener {
+            ColorPickerDialog.show(this, "Цвет: критическая и выше", prefs.criticalColor) {
+                prefs.criticalColor = it
+                renderColors()
+            }
+        }
+        findViewById<Button>(R.id.buttonResetColors).setOnClickListener {
+            prefs.resetColors()
+            renderColors()
+        }
+        renderColors()
+    }
+
+    private fun renderColors() {
+        swatchNormal.setStripColor(prefs.normalColor, animate = false)
+        swatchWarning.setStripColor(prefs.warningColor, animate = false)
+        swatchCritical.setStripColor(prefs.criticalColor, animate = false)
+        val l = prefs.limitKmh
+        val c = prefs.criticalKmh
+        labelNormal.text = "меньше $l км/ч"
+        labelWarning.text = if (c > l) "$l–${c - 1} км/ч" else "(нет зоны: пороги равны)"
+        labelCritical.text = "$c км/ч и больше"
+    }
+
+    // ---- height ----
+
+    private fun setupHeight() {
+        bindPercent(seekHeight, Prefs.MIN_HEIGHT_PERCENT, Prefs.MAX_HEIGHT_PERCENT, { prefs.heightPercent }) {
+            prefs.heightPercent = it
+        }
+        bindPercent(seekY, 0, StripGeometry.MAX_OFFSET_PERCENT, { prefs.stripYPercent }) { prefs.stripYPercent = it }
+        bindPercent(seekX, 0, StripGeometry.MAX_OFFSET_PERCENT, { prefs.stripXPercent }) { prefs.stripXPercent = it }
+        bindPercent(seekWidth, StripGeometry.MIN_WIDTH_PERCENT, 100, { prefs.stripWidthPercent }) {
+            prefs.stripWidthPercent = it
+        }
+        switchCalibration.isChecked = prefs.calibration
+        switchCalibration.setOnCheckedChangeListener { _, checked -> prefs.calibration = checked }
+        renderHeight()
+    }
+
+    /** A SeekBar for a percentage setting in [min]..[max]; saves on every move. */
+    private fun bindPercent(bar: SeekBar, min: Int, max: Int, get: () -> Int, set: (Int) -> Unit) {
+        bar.max = max - min
+        bar.progress = get().coerceIn(min, max) - min
+        bar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
+                if (!fromUser) return
+                set(progress + min)
+                renderHeight()
+            }
+            override fun onStartTrackingTouch(seekBar: SeekBar) = Unit
+            override fun onStopTrackingTouch(seekBar: SeekBar) = Unit
+        })
+    }
+
+    private fun renderHeight() {
+        labelHeight.text = "Высота полосы: ${prefs.heightPercent} % высоты экрана"
+        labelY.text = "Отступ сверху: ${prefs.stripYPercent} %"
+        labelX.text = "Отступ слева: ${prefs.stripXPercent} %"
+        labelWidth.text = "Ширина полосы: ${prefs.stripWidthPercent} %"
+    }
+
+    // ---- speed source / simulation ----
+
+    private fun setupSource() {
+        radioSource.check(
+            when (prefs.sourceMode) {
+                SourceMode.AUTO -> R.id.sourceAuto
+                SourceMode.BYD -> R.id.sourceByd
+                SourceMode.GPS -> R.id.sourceGps
+                SourceMode.SIMULATION -> R.id.sourceSim
+            }
+        )
+        radioSource.setOnCheckedChangeListener { _, id ->
+            prefs.sourceMode = when (id) {
+                R.id.sourceByd -> SourceMode.BYD
+                R.id.sourceGps -> SourceMode.GPS
+                R.id.sourceSim -> SourceMode.SIMULATION
+                else -> SourceMode.AUTO
+            }
+            renderSim()
+        }
+
+        seekSim.max = 200
+        seekSim.progress = prefs.simulatedSpeed.roundToInt().coerceIn(0, 200)
+        seekSim.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
+                if (!fromUser) return
+                prefs.simulatedSpeed = progress.toFloat()
+                renderSim()
+            }
+            override fun onStartTrackingTouch(seekBar: SeekBar) = Unit
+            override fun onStopTrackingTouch(seekBar: SeekBar) = Unit
+        })
+        renderSim()
+    }
+
+    private fun renderSim() {
+        val hint = if (prefs.sourceMode == SourceMode.SIMULATION) "" else " (действует при источнике «Симуляция»)"
+        labelSim.text = "Скорость симуляции: ${prefs.simulatedSpeed.roundToInt()} км/ч$hint"
+    }
+
+    // ---- car ADB ----
+
+    private fun setupCar() {
+        switchUseAdb.isChecked = prefs.useCarAdb
+        switchUseAdb.setOnCheckedChangeListener { _, checked -> prefs.useCarAdb = checked }
+
+        editFid.setText(prefs.forcedFid?.toString().orEmpty())
+        // Saved when editing ends (Done / focus lost): each change restarts the speed helper.
+        fun saveFid() {
+            val text = editFid.text.toString().trim()
+            val value = text.toIntOrNull()
+            if (text.isEmpty() && prefs.forcedFid != null) prefs.forcedFid = null
+            else if (value != null && value != prefs.forcedFid) prefs.forcedFid = value
+        }
+        editFid.setOnEditorActionListener { _, _, _ ->
+            saveFid()
+            false
+        }
+        editFid.setOnFocusChangeListener { _, hasFocus -> if (!hasFocus) saveFid() }
+
+        findViewById<Button>(R.id.buttonAdbConnect).setOnClickListener {
+            toast("Подключаюсь к ADB машины… Если появится запрос отладки — отметьте «Всегда» и нажмите «Разрешить».")
+            runCar("Подключение ADB") {
+                CarAdb.connection(this, userInitiated = true)
+                val grants = CarControl.grantMissing(this)
+                LiveState.shellDisplays = CarControl.displays(this)
+                LiveState.carInfo = CarControl.systemInfo(this)
+                "ADB подключён, разрешения в порядке." + if (grants.isNotBlank()) "\n$grants" else ""
+            }
+        }
+        findViewById<Button>(R.id.buttonProjectionOn).setOnClickListener {
+            runCar("Проекция: ВКЛ") { CarControl.projectionOn(this) }
+        }
+        findViewById<Button>(R.id.buttonProjectionOff).setOnClickListener {
+            runCar("Проекция: ВЫКЛ") { CarControl.projectionOff(this, "кнопка") }
+        }
+        switchAutoProjection.isChecked = prefs.autoProjection
+        switchAutoProjection.setOnCheckedChangeListener { _, checked -> prefs.autoProjection = checked }
+
+        val devTools = findViewById<Button>(R.id.buttonDevTools)
+        val devToolsIntent = findDevTools()
+        if (devToolsIntent == null) devTools.visibility = View.GONE
+        devTools.setOnClickListener {
+            try {
+                startActivity(devToolsIntent)
+                toast("Включите «Debug Mode when USB is Connected» и «Wireless adb debug switch».")
+            } catch (e: Exception) {
+                toast("Не удалось открыть BydDevelopmentTools")
+            }
+        }
+
+        val autostart = findViewById<Button>(R.id.buttonAutostart)
+        val hint = findViewById<TextView>(R.id.textAutostartHint)
+        val bydScreen = bydAutostartIntent()
+        if (bydScreen == null) {
+            autostart.visibility = View.GONE
+            hint.visibility = View.GONE
+        }
+        autostart.setOnClickListener { openAutostartSettings() }
+    }
+
+    /** A launcher entry of BYD's engineering app (BydDevelopmentTools), if it has one. */
+    private fun findDevTools(): Intent? {
+        val main = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val hit = runCatching { packageManager.queryIntentActivities(main, 0) }.getOrDefault(emptyList())
+            .firstOrNull { ri ->
+                val pkg = ri.activityInfo.packageName
+                val label = ri.loadLabel(packageManager).toString()
+                pkg != packageName && (pkg.contains("develop", true) || label.contains("develop", true))
+            } ?: return null
+        return Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+            .setClassName(hit.activityInfo.packageName, hit.activityInfo.name)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+
+    /** BYD's app-start management screen, or null when this is not a BYD head unit. */
+    private fun bydAutostartIntent(): Intent? {
+        val intent = Intent().setClassName(
+            "com.byd.appstartmanagement", "com.byd.appstartmanagement.frame.AppStartManagement",
+        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        return if (packageManager.resolveActivity(intent, 0) != null) intent else null
+    }
+
+    private fun openAutostartSettings() {
+        val intent = bydAutostartIntent()
+            ?: Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))
+        try {
+            startActivity(intent)
+            toast("Найдите «Полоса скорости»: переключатель должен быть ВЫКЛЮЧЕН (это список запретов).")
+        } catch (e: Exception) {
+            toast("Не удалось открыть настройки автозапуска")
+        }
+    }
+
+    /** After each update, remind about BYD's autostart list (firmware updates can reset it). */
+    private fun remindAutostartAfterUpdate() {
+        val version = runCatching {
+            @Suppress("DEPRECATION")
+            packageManager.getPackageInfo(packageName, 0).versionCode
+        }.getOrDefault(0)
+        if (prefs.lastSeenVersion == version) return
+        prefs.lastSeenVersion = version
+        if (bydAutostartIntent() == null) return
+        AlertDialog.Builder(this)
+            .setTitle("Проверьте автозапуск")
+            .setMessage(
+                "Чтобы полоса появлялась сама при включении машины, в «Управлении запуском приложений» BYD " +
+                    "переключатель «Полоса скорости» должен быть ВЫКЛЮЧЕН (это список запретов). " +
+                    "Проверяйте это после обновлений приложения и прошивки."
+            )
+            .setPositiveButton("Открыть") { _, _ -> openAutostartSettings() }
+            .setNegativeButton("Позже", null)
+            .show()
+    }
+
+    /** Runs a blocking car action off the main thread and shows its result. */
+    private fun runCar(title: String, action: () -> String) {
+        io.execute {
+            val result = try {
+                action()
+            } catch (e: Exception) {
+                "Ошибка: " + CarAdb.describe(e)
+            }
+            runOnUiThread {
+                if (isFinishing) return@runOnUiThread
+                AlertDialog.Builder(this).setTitle(title).setMessage(result.ifBlank { "Готово" })
+                    .setPositiveButton("OK", null).show()
+                updatePermissionButtons()
+                refreshDisplayList()
+                refreshAdbSystem()
+                if (prefs.enabled) OverlayService.refresh(this)
+            }
+        }
+    }
+
+    // ---- output / displays ----
+
+    private fun setupOutput() {
+        radioOutput.check(
+            when (prefs.outputMode) {
+                OutputMode.AUTO -> R.id.outputAuto
+                OutputMode.OVERLAY -> R.id.outputOverlay
+                OutputMode.ACTIVITY -> R.id.outputActivity
+            }
+        )
+        radioOutput.setOnCheckedChangeListener { _, id ->
+            prefs.outputMode = when (id) {
+                R.id.outputOverlay -> OutputMode.OVERLAY
+                R.id.outputActivity -> OutputMode.ACTIVITY
+                else -> OutputMode.AUTO
+            }
+        }
+    }
+
+    private fun setupDisplays() {
+        findViewById<Button>(R.id.buttonRefreshDisplays).setOnClickListener {
+            if (prefs.useCarAdb) {
+                io.execute {
+                    runCatching { LiveState.shellDisplays = CarControl.displays(this) }
+                    runOnUiThread { refreshDisplayList() }
+                }
+            }
+            refreshDisplayList()
+        }
+        spinnerDisplay.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                if (populatingDisplays || position !in displayChoices.indices) return
+                val chosen = displayChoices[position]
+                if (chosen != prefs.displayName) prefs.displayName = chosen
+            }
+            override fun onNothingSelected(parent: AdapterView<*>?) = Unit
+        }
+    }
+
+    private fun refreshDisplayList() {
+        val appDisplays = DisplayTargets.all(this)
+        val appNames = appDisplays.map { it.name }.toSet()
+        val shell = LiveState.shellDisplays
+
+        val names = ArrayList<String?>()
+        val labels = ArrayList<String>()
+        names += null
+        labels += "Авто (приборная панель)"
+        appDisplays.forEach {
+            names += it.name
+            labels += DisplayTargets.describe(it)
+        }
+        shell.filter { it.name !in appNames }.forEach {
+            names += it.name
+            labels += "#${it.id} «${it.name}» ${it.width}×${it.height} — только через ADB"
+        }
+        val saved = prefs.displayName
+        if (saved != null && saved !in names) {
+            names += saved
+            labels += "«$saved» (сейчас не найден)"
+        }
+
+        populatingDisplays = true
+        displayChoices = names
+        spinnerDisplay.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, labels)
+        spinnerDisplay.setSelection(names.indexOf(saved).coerceAtLeast(0), false)
+        spinnerDisplay.post { populatingDisplays = false }
+
+        val text = StringBuilder()
+        text.append("Android ").append(Build.VERSION.RELEASE).append(" (API ").append(Build.VERSION.SDK_INT)
+            .append("), ").append(Build.MANUFACTURER).append(' ').append(Build.MODEL).append('\n')
+        text.append("Видит приложение:\n")
+        appDisplays.forEach { text.append("  ").append(DisplayTargets.describe(it)).append('\n') }
+        if (shell.isNotEmpty()) {
+            text.append("Видит ADB (shell):\n")
+            shell.forEach {
+                text.append("  #${it.id} «${it.name}» ${it.width}×${it.height} uid=${it.ownerUid} ")
+                    .append(it.flags.sorted().joinToString(",")).append('\n')
+            }
+        } else if (prefs.useCarAdb) {
+            text.append("ADB-список дисплеев пока пуст (нажмите «Подключить ADB…»)\n")
+        }
+        textDisplays.text = text.toString().trim()
+    }
+
+    // ---- live status ----
+
+    private fun renderStatus() {
+        val sb = StringBuilder()
+        sb.append("Служба: ").append(if (LiveState.serviceRunning) "работает" else "остановлена").append('\n')
+        val speed = LiveState.speedKmh
+        sb.append("Скорость: ").append(speed?.let { "${it.roundToInt()} км/ч" } ?: "нет данных")
+            .append(" (источник: ").append(LiveState.sourceLabel).append(")\n")
+        if (speed != null) {
+            val zone = prefs.stripConfig().zoneFor(speed)
+            sb.append("Зона: ").append(
+                when (zone) {
+                    Zone.NORMAL -> "ниже ограничения"
+                    Zone.WARNING -> "ограничение"
+                    Zone.CRITICAL -> "критическая"
+                }
+            ).append('\n')
+        }
+        sb.append("Вывод: ").append(LiveState.outputLabel)
+        LiveState.clusterActivityWanted?.let { wanted ->
+            sb.append(if (LiveState.clusterActivityDisplay == wanted) " (окно открыто)" else " (окно ещё не открыто)")
+        }
+        if (prefs.calibration) sb.append("\nНа приборке сейчас калибровочная сетка")
+        LiveState.problem?.let { sb.append("\n⚠ ").append(it) }
+        textStatus.text = sb.toString()
+
+        val car = StringBuilder()
+        car.append("ADB: ").append(CarAdb.status).append('\n')
+        car.append("Скорость из машины: ").append(LiveState.carNote).append('\n')
+        car.append("Проекция приборки: ").append(
+            when {
+                LiveState.projectionOnHere -> "включена"
+                prefs.projectionMarker -> "была включена — будет выключена при подключении ADB"
+                else -> "выключена"
+            }
+        )
+        if (LiveState.carInfo.isNotBlank()) car.append("\nГоловное устройство: ").append(LiveState.carInfo)
+        if (LiveState.adbSystem.isNotBlank()) car.append("\nСистема: ").append(LiveState.adbSystem)
+        textAdb.text = car.toString()
+
+        textEvents.text = EventLog.read(this).ifBlank { "пока пусто" }
+    }
+
+    private fun toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_LONG).show()
+
+    companion object {
+        private const val REQUEST_LOCATION = 1
+    }
+}

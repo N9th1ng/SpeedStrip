@@ -1,0 +1,412 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fitsSystemWindows="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="20dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/app_name"
+            android:textSize="24sp"
+            android:textStyle="bold" />
+
+        <Switch
+            android:id="@+id/switchEnabled"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:text="Показывать полосу на приборной панели"
+            android:textSize="18sp" />
+
+        <TextView
+            android:id="@+id/textStatus"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:textSize="15sp" />
+
+        <Button
+            android:id="@+id/buttonOverlayPermission"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Разрешить показ поверх других окон" />
+
+        <Button
+            android:id="@+id/buttonLocationPermission"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Разрешить GPS (запасной источник скорости)" />
+
+        <Button
+            android:id="@+id/buttonAutostart"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Настройки автозапуска BYD" />
+
+        <TextView
+            android:id="@+id/textAutostartHint"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="В «Управлении запуском приложений» BYD это чёрный список: переключатель «Полоса скорости» должен быть ВЫКЛЮЧЕН. И выключите для приложения «Disable background apps». После обновлений прошивки проверьте снова."
+            android:textSize="13sp" />
+
+        <!-- Thresholds -->
+        <TextView style="@style/SectionTitle" android:text="Пороги скорости" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Ограничение, км/ч"
+                android:textSize="16sp" />
+
+            <EditText
+                android:id="@+id/editLimit"
+                android:layout_width="110dp"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:imeOptions="actionDone"
+                android:inputType="number"
+                android:maxLength="3" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Критическая, км/ч"
+                android:textSize="16sp" />
+
+            <EditText
+                android:id="@+id/editCritical"
+                android:layout_width="110dp"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:imeOptions="actionDone"
+                android:inputType="number"
+                android:maxLength="3" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/textThresholdError"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textColor="#FF5252"
+            android:visibility="gone" />
+
+        <!-- Colors -->
+        <TextView style="@style/SectionTitle" android:text="Цвета (нажмите, чтобы изменить)" />
+
+        <LinearLayout
+            android:id="@+id/rowColorNormal"
+            style="@style/ColorRow">
+
+            <app.speedstrip.GradientStripView
+                android:id="@+id/swatchNormal"
+                style="@style/ColorSwatch" />
+
+            <TextView
+                android:id="@+id/labelNormal"
+                style="@style/ColorLabel" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/rowColorWarning"
+            style="@style/ColorRow">
+
+            <app.speedstrip.GradientStripView
+                android:id="@+id/swatchWarning"
+                style="@style/ColorSwatch" />
+
+            <TextView
+                android:id="@+id/labelWarning"
+                style="@style/ColorLabel" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/rowColorCritical"
+            style="@style/ColorRow">
+
+            <app.speedstrip.GradientStripView
+                android:id="@+id/swatchCritical"
+                style="@style/ColorSwatch" />
+
+            <TextView
+                android:id="@+id/labelCritical"
+                style="@style/ColorLabel" />
+        </LinearLayout>
+
+        <Button
+            android:id="@+id/buttonResetColors"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Сбросить цвета" />
+
+        <!-- Look -->
+        <TextView
+            android:id="@+id/labelHeight"
+            style="@style/SectionTitle" />
+
+        <SeekBar
+            android:id="@+id/seekHeight"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <TextView
+            android:id="@+id/labelY"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp" />
+
+        <SeekBar
+            android:id="@+id/seekY"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <TextView
+            android:id="@+id/labelX"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp" />
+
+        <SeekBar
+            android:id="@+id/seekX"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <TextView
+            android:id="@+id/labelWidth"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp" />
+
+        <SeekBar
+            android:id="@+id/seekWidth"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <Switch
+            android:id="@+id/switchCalibration"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="Калибровочная сетка на приборке (вместо полосы)" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Сетка с метками каждые 10 % показывает, какая часть дисплея видна на приборке и что видно в прозрачных местах (приборы или чёрное). Красная рамка — где будет полоса."
+            android:textSize="13sp" />
+
+        <!-- Speed source -->
+        <TextView style="@style/SectionTitle" android:text="Источник скорости" />
+
+        <RadioGroup
+            android:id="@+id/radioSource"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content">
+
+            <RadioButton
+                android:id="@+id/sourceAuto"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Авто: автомобиль, иначе GPS" />
+
+            <RadioButton
+                android:id="@+id/sourceByd"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Только автомобиль (BYD)" />
+
+            <RadioButton
+                android:id="@+id/sourceGps"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Только GPS" />
+
+            <RadioButton
+                android:id="@+id/sourceSim"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Симуляция (тест)" />
+        </RadioGroup>
+
+        <TextView
+            android:id="@+id/labelSim"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp" />
+
+        <SeekBar
+            android:id="@+id/seekSim"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <!-- Car ADB -->
+        <TextView style="@style/SectionTitle" android:text="Автомобиль (ADB машины)" />
+
+        <Switch
+            android:id="@+id/switchUseAdb"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Использовать ADB машины: скорость из машины, доступ к приборке"
+            android:textSize="16sp" />
+
+        <TextView
+            android:id="@+id/textAdb"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:textIsSelectable="true" />
+
+        <Button
+            android:id="@+id/buttonAdbConnect"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Подключить ADB и выдать разрешения" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Окно «Разрешить отладку» появляется, только если на машине включены ОБА переключателя: «Wireless adb debug switch» и «Debug mode when USB is connected». На DiLink 5 они в инженерном меню → TestTools, на DiLink 3/4 в BydDevelopmentTools. В окне отметьте «Всегда разрешать». Сразу после включения второго переключателя окно может появиться само, иногда несколько раз подряд: это накопившиеся запросы, разрешайте каждый."
+            android:textSize="13sp" />
+
+        <Button
+            android:id="@+id/buttonDevTools"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="BydDevelopmentTools" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/buttonProjectionOn"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Проекция приборки: ВКЛ" />
+
+            <Button
+                android:id="@+id/buttonProjectionOff"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Проекция приборки: ВЫКЛ" />
+        </LinearLayout>
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Проекцию можно включить, только когда полоса уже на приборке: без нашего окна приборка может стать чёрной. Если машину выключили в режиме проекции, при следующем запуске приложение сначала выключит её. На части прошивок проекция скрывает виджет ADAS или мини-карту, и «ВЫКЛ» не всегда возвращает их без переключения вкладки на приборке."
+            android:textSize="13sp" />
+
+        <Switch
+            android:id="@+id/switchAutoProjection"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Включать проекцию автоматически, когда полоса на приборке" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="fid скорости (пусто = авто)"
+                android:textSize="16sp" />
+
+            <EditText
+                android:id="@+id/editFid"
+                android:layout_width="170dp"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:imeOptions="actionDone"
+                android:inputType="numberSigned"
+                android:maxLength="11" />
+        </LinearLayout>
+
+        <!-- Output -->
+        <TextView style="@style/SectionTitle" android:text="Способ вывода на приборку" />
+
+        <RadioGroup
+            android:id="@+id/radioOutput"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content">
+
+            <RadioButton
+                android:id="@+id/outputAuto"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Авто" />
+
+            <RadioButton
+                android:id="@+id/outputOverlay"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Оверлей (дисплей виден приложению)" />
+
+            <RadioButton
+                android:id="@+id/outputActivity"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Окно через ADB (скрытый дисплей, Han 2024)" />
+        </RadioGroup>
+
+        <!-- Display -->
+        <TextView style="@style/SectionTitle" android:text="Дисплей для полосы" />
+
+        <Spinner
+            android:id="@+id/spinnerDisplay"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <Button
+            android:id="@+id/buttonRefreshDisplays"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Обновить список дисплеев" />
+
+        <TextView
+            android:id="@+id/textDisplays"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:fontFamily="monospace"
+            android:textIsSelectable="true"
+            android:textSize="12sp" />
+
+        <!-- Event log -->
+        <TextView style="@style/SectionTitle" android:text="Журнал (новые сверху)" />
+
+        <TextView
+            android:id="@+id/textEvents"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:fontFamily="monospace"
+            android:textIsSelectable="true"
+            android:textSize="12sp" />
+    </LinearLayout>
+</ScrollView>

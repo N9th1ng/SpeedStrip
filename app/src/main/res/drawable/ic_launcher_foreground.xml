@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- three zones of the strip: green / yellow / red, fading downwards -->
+    <path
+        android:fillColor="#FF00C853"
+        android:pathData="M30,36h16v10H30z" />
+    <path
+        android:fillColor="#FFFFD600"
+        android:pathData="M46,36h16v10H46z" />
+    <path
+        android:fillColor="#FFFF1744"
+        android:pathData="M62,36h16v10H62z" />
+    <path
+        android:fillAlpha="0.45"
+        android:fillColor="#FF00C853"
+        android:pathData="M30,46h16v8H30z" />
+    <path
+        android:fillAlpha="0.45"
+        android:fillColor="#FFFFD600"
+        android:pathData="M46,46h16v8H46z" />
+    <path
+        android:fillAlpha="0.45"
+        android:fillColor="#FFFF1744"
+        android:pathData="M62,46h16v8H62z" />
+    <path
+        android:fillAlpha="0.18"
+        android:fillColor="#FF00C853"
+        android:pathData="M30,54h16v6H30z" />
+    <path
+        android:fillAlpha="0.18"
+        android:fillColor="#FFFFD600"
+        android:pathData="M46,54h16v6H46z" />
+    <path
+        android:fillAlpha="0.18"
+        android:fillColor="#FFFF1744"
+        android:pathData="M62,54h16v6H62z" />
+    <!-- speed digits hint -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M40,66h28v6H40z" />
+</vector>
