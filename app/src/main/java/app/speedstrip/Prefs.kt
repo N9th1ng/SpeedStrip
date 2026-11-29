@@ -74,6 +74,21 @@ class Prefs(context: Context) {
         get() = sp.getString(KEY_FORCED_FID, null)?.trim()?.toIntOrNull()
         set(v) = sp.edit().putString(KEY_FORCED_FID, v?.toString()).apply()
 
+    /** Light the cluster's side edge where the car reports another car in the blind spot. */
+    var bsdEdges: Boolean
+        get() = sp.getBoolean(KEY_BSD_EDGES, true)
+        set(v) = sp.edit().putBoolean(KEY_BSD_EDGES, v).apply()
+
+    /** How far the cluster's side edge moves inwards from top to bottom, % of the display width. */
+    var bsdSlantPercent: Int
+        get() = sp.getInt(KEY_BSD_SLANT, EdgeGeometry.DEFAULT_SLANT)
+        set(v) = sp.edit().putInt(KEY_BSD_SLANT, v).apply()
+
+    /** Width of the red alarm band, % of the display width. */
+    var bsdAlarmWidthPercent: Int
+        get() = sp.getInt(KEY_BSD_ALARM_WIDTH, EdgeGeometry.DEFAULT_ALARM_WIDTH)
+        set(v) = sp.edit().putInt(KEY_BSD_ALARM_WIDTH, v).apply()
+
     /** Diagnostic: read the blind-spot radar signals along with the car speed and keep a log. */
     var blindSpotDiag: Boolean
         get() = sp.getBoolean(KEY_BLIND_SPOT_DIAG, true)
@@ -160,6 +175,9 @@ class Prefs(context: Context) {
         const val KEY_USE_ADB = "use_car_adb"
         const val KEY_FORCED_FID = "forced_fid"
         const val KEY_BLIND_SPOT_DIAG = "blind_spot_diag"
+        const val KEY_BSD_EDGES = "bsd_edges"
+        const val KEY_BSD_SLANT = "bsd_slant"
+        const val KEY_BSD_ALARM_WIDTH = "bsd_alarm_width"
         const val KEY_STRIP_X = "strip_x"
         const val KEY_STRIP_WIDTH = "strip_width"
         const val KEY_STRIP_Y = "strip_y"

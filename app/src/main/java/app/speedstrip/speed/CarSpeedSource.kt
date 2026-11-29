@@ -12,6 +12,7 @@ import app.speedstrip.car.SignalLog
 import app.speedstrip.car.SignalStats
 import app.speedstrip.car.SpeedDecode
 import app.speedstrip.helper.HelperArgs
+import app.speedstrip.helper.HelperSignals
 import app.speedstrip.helper.SpeedHelper
 import kotlin.math.abs
 
@@ -19,12 +20,14 @@ import kotlin.math.abs
  * Vehicle speed straight from BYD's autoservice. Starts [SpeedHelper] on the head unit as the shell
  * user over [CarAdb] and parses its output. Reconnects with back-off while running, and a watchdog
  * restarts the helper when its stream goes silent (a stalled socket must not freeze the strip color).
- * With [signals] the helper also reports the blind-spot signals, which go to [SignalLog].
+ * With [signals] the helper also reports blind-spot signals: the LCA levels feed
+ * [LiveState.blindSpot] (cluster edges), and with [logSignals] every value also goes to [SignalLog].
  */
 class CarSpeedSource(
     context: Context,
     private val forcedFid: Int?,
-    private val signals: Boolean = false,
+    private val signals: HelperSignals = HelperSignals.NONE,
+    private val logSignals: Boolean = false,
 ) : SpeedSource {
     private val appContext = context.applicationContext
 
@@ -53,6 +56,8 @@ class CarSpeedSource(
 
     override fun stop() {
         running = false
+        LiveState.blindSpot.reset()
+        LiveState.changed()
         runCatching { stream?.close() }
         thread?.interrupt()
         watchdog?.interrupt()
@@ -73,10 +78,11 @@ class CarSpeedSource(
                 stream = s
                 lastLineAt = SystemClock.elapsedRealtime()
                 note("помощник запущен")
-                if (signals) SignalLog.onSession(appContext)
+                if (logSignals) SignalLog.onSession(appContext)
                 while (running) {
                     val line = s.readLine() ?: break
                     lastLineAt = SystemClock.elapsedRealtime()
+                    LiveState.blindSpot.onLine(lastLineAt)
                     if (handle(line.trim(), onSpeed)) backoffMs = 2_000L
                 }
                 if (running) note("помощник остановился")
@@ -122,8 +128,7 @@ class CarSpeedSource(
         // Kill a leftover copy first (matched by its exact process name), then start a fresh one.
         return "p=\$(pidof $PROCESS_NAME) && kill \$p 2>/dev/null; " +
             "export CLASSPATH='$apk'; exec app_process /system/bin --nice-name=$PROCESS_NAME " +
-            "${SpeedHelper::class.java.name} $PERIOD_MS ${forcedFid ?: ""}" +
-            if (signals) " ${HelperArgs.SIGNALS_FLAG}" else ""
+            "${SpeedHelper::class.java.name} $PERIOD_MS ${forcedFid ?: ""} ${HelperArgs.flag(signals)}"
     }
 
     /** Returns true for a valid reading. */
@@ -156,6 +161,7 @@ class CarSpeedSource(
             }
             "SIGDEF" -> {
                 // SIGDEF <key> <device> <fid> <how>
+                if (!logSignals) return false
                 val p = line.split(' ')
                 val key = p.getOrNull(1) ?: return false
                 SignalLog.onDef(
@@ -173,7 +179,10 @@ class CarSpeedSource(
             "SIG" -> {
                 val key = parts.getOrNull(1) ?: return false
                 val value = parts.getOrNull(2)?.trim().orEmpty()
-                if (value.isNotEmpty() && SignalLog.onValue(appContext, key, value)) LiveState.changed()
+                if (value.isEmpty()) return false
+                val edgesChanged = LiveState.blindSpot.onSignal(key, value)
+                val logged = logSignals && SignalLog.onValue(appContext, key, value)
+                if (edgesChanged || logged) LiveState.changed()
             }
             "SIGINFO" -> EventLog.add(appContext, "Слепые зоны: " + line.removePrefix("SIGINFO").trim())
             "INFO" -> note(line.removePrefix("INFO").trim())

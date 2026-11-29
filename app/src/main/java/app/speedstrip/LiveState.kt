@@ -3,6 +3,8 @@ package app.speedstrip
 import android.graphics.Color
 import android.os.Handler
 import android.os.Looper
+import app.speedstrip.car.BlindSpotTracker
+import app.speedstrip.car.BsdSides
 import app.speedstrip.car.ShellDisplay
 import java.util.concurrent.CopyOnWriteArraySet
 
@@ -46,6 +48,13 @@ object LiveState {
     @Volatile var carInfo: String = ""
     /** ADB-related system settings of the head unit (see AdbSystemInfo), refreshed now and then. */
     @Volatile var adbSystem: String = ""
+
+    // Blind spots (times are SystemClock.elapsedRealtime())
+    /** Latest blind-spot levels from the speed helper (LCA left/right). */
+    val blindSpot = BlindSpotTracker()
+    /** Preview asked for on the settings screen, shown until [bsdPreviewUntil]. */
+    @Volatile var bsdPreview: BsdSides? = null
+    @Volatile var bsdPreviewUntil: Long = 0L
 
     private val main = Handler(Looper.getMainLooper())
     private val listeners = CopyOnWriteArraySet<() -> Unit>()

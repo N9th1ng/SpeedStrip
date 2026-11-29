@@ -28,6 +28,7 @@ import app.speedstrip.car.CarAdb
 import app.speedstrip.car.CarControl
 import app.speedstrip.car.ClusterPick
 import app.speedstrip.car.DumpsysDisplays
+import app.speedstrip.helper.HelperSignals
 import app.speedstrip.speed.AutoSpeedSource
 import app.speedstrip.speed.CarSpeedSource
 import app.speedstrip.speed.GpsSpeedSource
@@ -233,13 +234,20 @@ class OverlayService : Service() {
 
     private fun startSource() {
         source?.stop()
+        // The diagnostic reads every blind-spot signal; the cluster edges need only the two LCA levels.
+        val signals = when {
+            prefs.blindSpotDiag -> HelperSignals.ALL
+            prefs.bsdEdges -> HelperSignals.BSD
+            else -> HelperSignals.NONE
+        }
+        fun car() = CarSpeedSource(this, prefs.forcedFid, signals, logSignals = prefs.blindSpotDiag)
         val src: SpeedSource = when (prefs.sourceMode) {
             SourceMode.SIMULATION -> SimulatedSpeedSource(prefs)
             SourceMode.GPS -> GpsSpeedSource(this)
-            SourceMode.BYD -> CarSpeedSource(this, prefs.forcedFid, prefs.blindSpotDiag)
+            SourceMode.BYD -> car()
             SourceMode.AUTO ->
                 if (prefs.useCarAdb) {
-                    AutoSpeedSource(CarSpeedSource(this, prefs.forcedFid, prefs.blindSpotDiag), GpsSpeedSource(this))
+                    AutoSpeedSource(car(), GpsSpeedSource(this))
                 } else {
                     GpsSpeedSource(this)
                 }
@@ -501,7 +509,8 @@ class OverlayService : Service() {
             }
             Prefs.KEY_HEIGHT, Prefs.KEY_DISPLAY, Prefs.KEY_OUTPUT,
             Prefs.KEY_STRIP_X, Prefs.KEY_STRIP_Y, Prefs.KEY_STRIP_WIDTH, Prefs.KEY_CALIBRATION -> updateOutput()
-            Prefs.KEY_SOURCE, Prefs.KEY_FORCED_FID, Prefs.KEY_BLIND_SPOT_DIAG -> if (live) startSource()
+            Prefs.KEY_SOURCE, Prefs.KEY_FORCED_FID, Prefs.KEY_BLIND_SPOT_DIAG, Prefs.KEY_BSD_EDGES ->
+                if (live) startSource()
             Prefs.KEY_USE_ADB -> {
                 if (live) startSource()
                 updateOutput()
