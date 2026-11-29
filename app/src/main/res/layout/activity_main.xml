@@ -462,6 +462,89 @@
             android:text="Кнопки проверки показывают подсветку на приборке на 3 секунды. «Наклон края» подгоняет полосу под скошенный край приборки: чем больше, тем сильнее она уходит внутрь книзу."
             android:textSize="13sp" />
 
+        <!-- Navigator card on the cluster -->
+        <TextView style="@style/SectionTitle" android:text="Навигатор на приборке" />
+
+        <Switch
+            android:id="@+id/switchNaviHints"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Показывать стрелку и метры Яндекс Навигатора"
+            android:textSize="16sp" />
+
+        <Switch
+            android:id="@+id/switchNaviStreet"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="Показывать улицу под расстоянием"
+            android:textSize="16sp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Карточка: стрелка следующего манёвра, расстояние до него и улица. Пока Навигатор предупреждает о камере, вместо стрелки виден её значок. Нужен Яндекс Навигатор 31.0.2 или новее, в нём: Настройки → Навигация → включить «Фоновое ведение» и «Подсказки в фоновом режиме». Доступ к уведомлениям приложение выдаёт себе само через ADB машины. Нужен способ вывода «Оверлей»."
+            android:textSize="13sp" />
+
+        <TextView
+            android:id="@+id/labelNaviX"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp" />
+
+        <SeekBar
+            android:id="@+id/seekNaviX"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <TextView
+            android:id="@+id/labelNaviY"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp" />
+
+        <SeekBar
+            android:id="@+id/seekNaviY"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <TextView
+            android:id="@+id/labelNaviSize"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp" />
+
+        <SeekBar
+            android:id="@+id/seekNaviSize"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/buttonNaviPreview"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Проверить: показать пример" />
+
+            <Button
+                android:id="@+id/buttonNaviAccess"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Дать доступ к уведомлениям" />
+        </LinearLayout>
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="«Проверить» показывает пример карточки на приборке на 5 секунд: так удобно подобрать место и размер ползунками. Вторая кнопка нужна, только если доступ к уведомлениям не выдался сам."
+            android:textSize="13sp" />
+
         <!-- Blind spots (diagnostic) -->
         <TextView style="@style/SectionTitle" android:text="Слепые зоны: диагностика" />
 
@@ -522,27 +605,14 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Как проверить: 1) нажмите «Дать доступ к уведомлениям» (нужен ADB машины); 2) в Навигаторе включите Настройки → Навигация → «Фоновое ведение» и «Подсказки в фоновом режиме»; 3) нажмите «Очистить», проложите маршрут и проедьте несколько поворотов: часть пути с открытым Навигатором, часть свернув его (например, открыв музыку); 4) сфотографируйте этот блок целиком, вместе с картинками. Записи сохраняются, даже если выключить машину."
+            android:text="Нужна, если стрелка на приборке не появляется или показывает не то. Как проверить: 1) доступ к уведомлениям должен быть (раздел «Навигатор на приборке»); 2) нажмите «Очистить», проложите маршрут и проедьте несколько поворотов: часть пути с открытым Навигатором, часть свернув его (например, открыв музыку); 3) сфотографируйте этот блок целиком, вместе с картинками. Записи сохраняются, даже если выключить машину."
             android:textSize="13sp" />
 
-        <LinearLayout
-            android:layout_width="match_parent"
+        <Button
+            android:id="@+id/buttonNaviClear"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:orientation="horizontal">
-
-            <Button
-                android:id="@+id/buttonNaviAccess"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="Дать доступ к уведомлениям" />
-
-            <Button
-                android:id="@+id/buttonNaviClear"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Очистить" />
-        </LinearLayout>
+            android:text="Очистить" />
 
         <TextView
             android:id="@+id/textNavi"

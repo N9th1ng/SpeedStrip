@@ -30,6 +30,7 @@ import app.speedstrip.car.ClusterPick
 import app.speedstrip.car.BsdSides
 import app.speedstrip.car.DumpsysDisplays
 import app.speedstrip.helper.HelperSignals
+import app.speedstrip.navi.NaviWindow
 import app.speedstrip.speed.AutoSpeedSource
 import app.speedstrip.speed.CarSpeedSource
 import app.speedstrip.speed.GpsSpeedSource
@@ -58,8 +59,13 @@ class OverlayService : Service() {
     private var source: SpeedSource? = null
     private var overlay: OverlayWindow? = null
     private var edges: EdgeWindows? = null
-    private val liveListener: () -> Unit = { applyBsd() }
+    private var navi: NaviWindow? = null
+    private val liveListener: () -> Unit = {
+        applyBsd()
+        applyNavi()
+    }
     private val bsdCheck = Runnable { applyBsd() }
+    private val naviCheck = Runnable { applyNavi() }
     private var lastSpeed: Float? = null
     private var lastSpeedAt = 0L
     private var destroyed = false
@@ -182,6 +188,7 @@ class OverlayService : Service() {
         source = null
         removeOverlay()
         removeEdges()
+        removeNavi()
         worker.shutdownNow()
         if (LiveState.projectionOnHere) {
             // Best effort (the process may still be alive, e.g. the strip was switched off in settings).
@@ -219,6 +226,7 @@ class OverlayService : Service() {
         LiveState.speedKmh = null
         removeOverlay()
         removeEdges()
+        removeNavi()
         setWantedActivity(null)
         LiveState.outputLabel = "ожидание: экран выключен"
         EventLog.add(this, reason)
@@ -359,6 +367,7 @@ class OverlayService : Service() {
         if (!prefs.enabled || !live) {
             removeOverlay()
             removeEdges()
+            removeNavi()
             setWantedActivity(null)
             return
         }
@@ -385,10 +394,12 @@ class OverlayService : Service() {
                 }
                 setOutputLabel("оверлей на ${DisplayTargets.describe(display)}")
                 updateEdges(display)
+                updateNavi(display)
             }
             is Target.Activity -> {
                 removeOverlay()
                 removeEdges()
+                removeNavi()
                 setWantedActivity(target.displayId)
                 setOutputLabel("окно через ADB на дисплее #${target.displayId}")
                 requestTick()
@@ -396,6 +407,7 @@ class OverlayService : Service() {
             is Target.None -> {
                 removeOverlay()
                 removeEdges()
+                removeNavi()
                 setWantedActivity(null)
                 setOutputLabel("нет")
                 setProblem(target.reason)
@@ -458,6 +470,43 @@ class OverlayService : Service() {
         val sides = preview ?: LiveState.blindSpot.current(now)
         e.show(sides)
         if (sides != BsdSides.OFF) main.postDelayed(bsdCheck, BSD_CHECK_MS)
+    }
+
+    // ---- navigator card ----
+
+    /** Keeps the navigator card window on [display] (the strip's display), or removes it when switched off. */
+    private fun updateNavi(display: Display) {
+        if (!prefs.naviHints || !Settings.canDrawOverlays(this)) {
+            removeNavi()
+            return
+        }
+        val spec = NaviWindow.specFor(display, prefs)
+        val current = navi
+        if (current != null && current.displayId == display.displayId && current.spec == spec) return
+        removeNavi()
+        try {
+            navi = NaviWindow.attach(this, display, spec)
+        } catch (e: Exception) {
+            Log.w(TAG, "navi window attach failed", e)
+            EventLog.add(this, "навигатор: не удалось вывести карточку на #${display.displayId}: ${e.message}")
+        }
+        applyNavi()
+    }
+
+    private fun removeNavi() {
+        main.removeCallbacks(naviCheck)
+        navi?.remove()
+        navi = null
+    }
+
+    /** Shows the settings-screen sample while it lasts, else Yandex Navigator's current hint (none = hidden). */
+    private fun applyNavi() {
+        main.removeCallbacks(naviCheck)
+        val n = navi ?: return
+        val now = SystemClock.elapsedRealtime()
+        val preview = LiveState.naviPreview?.takeIf { now < LiveState.naviPreviewUntil }
+        n.show(preview ?: LiveState.naviHint)
+        if (preview != null) main.postDelayed(naviCheck, LiveState.naviPreviewUntil - now)
     }
 
     private fun setWantedActivity(displayId: Int?) {
@@ -568,7 +617,9 @@ class OverlayService : Service() {
                 if (live) startSource() // the helper reads the LCA levels only while the edges are on
                 updateOutput()
             }
-            Prefs.KEY_BSD_SLANT, Prefs.KEY_BSD_ALARM_WIDTH -> updateOutput()
+            Prefs.KEY_BSD_SLANT, Prefs.KEY_BSD_ALARM_WIDTH,
+            Prefs.KEY_NAVI_HINTS, Prefs.KEY_NAVI_STREET,
+            Prefs.KEY_NAVI_X, Prefs.KEY_NAVI_Y, Prefs.KEY_NAVI_SIZE -> updateOutput()
             Prefs.KEY_USE_ADB -> {
                 if (live) startSource()
                 updateOutput()

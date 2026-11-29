@@ -6,6 +6,7 @@ import android.os.Looper
 import app.speedstrip.car.BlindSpotTracker
 import app.speedstrip.car.BsdSides
 import app.speedstrip.car.ShellDisplay
+import app.speedstrip.navi.NaviHint
 import java.util.concurrent.CopyOnWriteArraySet
 
 /** In-process state shared by the service, the cluster activity and the settings screen. */
@@ -55,6 +56,13 @@ object LiveState {
     /** Preview asked for on the settings screen, shown until [bsdPreviewUntil]. */
     @Volatile var bsdPreview: BsdSides? = null
     @Volatile var bsdPreviewUntil: Long = 0L
+
+    // Navigator card (times are SystemClock.elapsedRealtime())
+    /** Yandex Navigator's current hint, from its guidance notification; null = no route. */
+    @Volatile var naviHint: NaviHint? = null
+    /** Sample card asked for on the settings screen, shown until [naviPreviewUntil]. */
+    @Volatile var naviPreview: NaviHint? = null
+    @Volatile var naviPreviewUntil: Long = 0L
 
     private val main = Handler(Looper.getMainLooper())
     private val listeners = CopyOnWriteArraySet<() -> Unit>()

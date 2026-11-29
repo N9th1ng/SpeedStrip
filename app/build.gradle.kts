@@ -13,8 +13,8 @@ android {
         // DiLink head units run Android 9/10; 26 is the first API with TYPE_APPLICATION_OVERLAY.
         minSdk = 26
         targetSdk = 35
-        versionCode = 4
-        versionName = "0.4"
+        versionCode = 5
+        versionName = "0.5"
     }
 
     buildTypes {

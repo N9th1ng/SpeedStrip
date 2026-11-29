@@ -12,17 +12,15 @@ import android.os.Bundle
 import android.service.notification.StatusBarNotification
 import android.view.View
 import android.view.ViewGroup
-import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.ProgressBar
-import android.widget.RemoteViews
 import android.widget.TextView
 
 /**
  * Flattens a navigator notification into "name: value" lines ([NaviRecord]) for the diagnostic:
- * its own fields, every extra (nested bundles too) and, for a custom layout, every view of it after
- * inflating it here the way the status bar would. Pictures go through `saveImage`, which stores them
- * and returns their reference ("img:<hash> W×H").
+ * its own fields, every extra (nested bundles too) and every view of its own layouts, inflated by
+ * [NaviViews]. Pictures go through `saveImage`, which stores them and returns their reference
+ * ("img:<hash> W×H").
  */
 object NaviCapture {
     private const val MAX_TEXT = 160
@@ -30,7 +28,12 @@ object NaviCapture {
     private const val FALLBACK_SIZE = 96
     private const val MAX_SIZE = 1024
 
-    fun record(context: Context, sbn: StatusBarNotification, saveImage: (Bitmap) -> String): NaviRecord {
+    fun record(
+        context: Context,
+        sbn: StatusBarNotification,
+        layouts: List<NaviViews.Layout>,
+        saveImage: (Bitmap) -> String,
+    ): NaviRecord {
         val n = sbn.notification
         val out = ArrayList<String>()
         out += "flags: " + flagsText(n.flags)
@@ -42,12 +45,7 @@ object NaviCapture {
         }
         image(context, n.smallIcon, saveImage)?.let { out += "smallIcon: $it" }
         dumpBundle(context, n.extras, "", 0, out, saveImage)
-        @Suppress("DEPRECATION")
-        run {
-            views(context, "content", n.contentView, out, saveImage)
-            views(context, "big", n.bigContentView, out, saveImage)
-            views(context, "headsUp", n.headsUpContentView, out, saveImage)
-        }
+        layouts.forEach { views(it, out, saveImage) }
         return NaviRecord(sbn.packageName, keyOf(sbn), out)
     }
 
@@ -118,18 +116,17 @@ object NaviCapture {
         else -> "<${item.javaClass.simpleName}>"
     }
 
-    /** Inflates a custom layout (as the status bar does) and lists what each view shows. */
-    private fun views(context: Context, label: String, rv: RemoteViews?, out: MutableList<String>, save: (Bitmap) -> String) {
-        if (rv == null) return
-        val root = try {
-            rv.apply(context, FrameLayout(context))
-        } catch (t: Throwable) {
-            out += "$label: не раскрылся (${t.javaClass.simpleName}: ${clip(t.message ?: "")})"
+    /** Lists what each view of an inflated layout ([NaviViews]) shows. */
+    private fun views(layout: NaviViews.Layout, out: MutableList<String>, save: (Bitmap) -> String) {
+        val root = layout.root
+        if (root == null) {
+            out += "${layout.name}: не раскрылся (${clip(layout.error ?: "")})"
             return
         }
-        val layout = runCatching { root.resources.getResourceEntryName(rv.layoutId) }.getOrNull() ?: rv.layoutId.toString()
-        out += "$label: макет $layout"
-        walk(root, label, out, save)
+        val name = runCatching { root.resources.getResourceEntryName(layout.layoutId) }.getOrNull()
+            ?: layout.layoutId.toString()
+        out += "${layout.name}: макет $name"
+        walk(root, layout.name, out, save)
     }
 
     private fun walk(v: View, label: String, out: MutableList<String>, save: (Bitmap) -> String) {

@@ -34,6 +34,9 @@ import app.speedstrip.car.BsdSides
 import app.speedstrip.car.CarAdb
 import app.speedstrip.car.CarControl
 import app.speedstrip.car.SignalLog
+import app.speedstrip.navi.NaviGeometry
+import app.speedstrip.navi.NaviHint
+import app.speedstrip.navi.NaviHints
 import app.speedstrip.navi.NaviHistory
 import app.speedstrip.navi.NaviListener
 import app.speedstrip.navi.NaviLog
@@ -89,6 +92,14 @@ class MainActivity : Activity() {
     private lateinit var switchBlindSpotDiag: Switch
     private lateinit var textBlindSpot: TextView
     private lateinit var textBlindSpotChanges: TextView
+    private lateinit var switchNaviHints: Switch
+    private lateinit var switchNaviStreet: Switch
+    private lateinit var labelNaviX: TextView
+    private lateinit var seekNaviX: SeekBar
+    private lateinit var labelNaviY: TextView
+    private lateinit var seekNaviY: SeekBar
+    private lateinit var labelNaviSize: TextView
+    private lateinit var seekNaviSize: SeekBar
     private lateinit var switchNaviDiag: Switch
     private lateinit var textNavi: TextView
     private lateinit var layoutNaviImages: LinearLayout
@@ -194,6 +205,14 @@ class MainActivity : Activity() {
         switchBlindSpotDiag = findViewById(R.id.switchBlindSpotDiag)
         textBlindSpot = findViewById(R.id.textBlindSpot)
         textBlindSpotChanges = findViewById(R.id.textBlindSpotChanges)
+        switchNaviHints = findViewById(R.id.switchNaviHints)
+        switchNaviStreet = findViewById(R.id.switchNaviStreet)
+        labelNaviX = findViewById(R.id.labelNaviX)
+        seekNaviX = findViewById(R.id.seekNaviX)
+        labelNaviY = findViewById(R.id.labelNaviY)
+        seekNaviY = findViewById(R.id.seekNaviY)
+        labelNaviSize = findViewById(R.id.labelNaviSize)
+        seekNaviSize = findViewById(R.id.seekNaviSize)
         switchNaviDiag = findViewById(R.id.switchNaviDiag)
         textNavi = findViewById(R.id.textNavi)
         layoutNaviImages = findViewById(R.id.layoutNaviImages)
@@ -692,9 +711,26 @@ class MainActivity : Activity() {
             .ifBlank { "изменений пока не было" }
     }
 
-    // ---- navigator hints (diagnostic) ----
+    // ---- navigator card on the cluster, and its diagnostic ----
 
     private fun setupNavi() {
+        switchNaviHints.isChecked = prefs.naviHints
+        switchNaviHints.setOnCheckedChangeListener { _, checked ->
+            prefs.naviHints = checked
+            if (checked && !NaviListener.accessGranted(this)) grantNaviAccess()
+            renderStatus()
+        }
+        switchNaviStreet.isChecked = prefs.naviStreet
+        switchNaviStreet.setOnCheckedChangeListener { _, checked -> prefs.naviStreet = checked }
+        val relabel = { renderNaviLabels() }
+        bindPercent(seekNaviX, 0, 100, { prefs.naviXPercent }, relabel) { prefs.naviXPercent = it }
+        bindPercent(seekNaviY, 0, 100, { prefs.naviYPercent }, relabel) { prefs.naviYPercent = it }
+        bindPercent(seekNaviSize, NaviGeometry.MIN_SIZE, NaviGeometry.MAX_SIZE, { prefs.naviSizePercent }, relabel) {
+            prefs.naviSizePercent = it
+        }
+        renderNaviLabels()
+        findViewById<Button>(R.id.buttonNaviPreview).setOnClickListener { previewNavi() }
+
         switchNaviDiag.isChecked = prefs.naviDiag
         switchNaviDiag.setOnCheckedChangeListener { _, checked ->
             prefs.naviDiag = checked
@@ -709,6 +745,46 @@ class MainActivity : Activity() {
                 .setNegativeButton("Отмена", null)
                 .show()
         }
+    }
+
+    private fun renderNaviLabels() {
+        labelNaviX.text = "Карточка по горизонтали: ${prefs.naviXPercent} % (0 — у левого края, 100 — у правого)"
+        labelNaviY.text = "Карточка по вертикали: ${prefs.naviYPercent} % (0 — вверху, 100 — внизу)"
+        labelNaviSize.text = "Высота карточки: ${prefs.naviSizePercent} % высоты экрана"
+    }
+
+    /** Shows a sample card on the cluster for a few seconds (the service draws it). */
+    private fun previewNavi() {
+        when {
+            !prefs.naviHints -> toast("Сначала включите стрелку Навигатора на приборке.")
+            LiveState.overlayDisplay == null ->
+                toast("Карточка работает только при способе вывода «Оверлей», когда полоса на приборке.")
+            else -> {
+                LiveState.naviPreview = NaviHint(
+                    NaviHints.sampleArrow(), alert = false, distance = "350 м", street = "улица Примерная",
+                    arrival = null, source = "preview",
+                )
+                LiveState.naviPreviewUntil = SystemClock.elapsedRealtime() + NAVI_PREVIEW_MS
+                LiveState.changed()
+            }
+        }
+    }
+
+    private fun naviStatus(): String = when {
+        !prefs.naviHints -> "стрелка выключена"
+        !naviAccess -> "нет доступа к уведомлениям"
+        !NaviLog.connected -> "ждёт подключения к уведомлениям"
+        else -> LiveState.naviHint?.let { h ->
+            listOfNotNull(
+                when {
+                    h.alert -> "предупреждение"
+                    h.icon != null -> "стрелка"
+                    else -> "без стрелки"
+                },
+                h.distance,
+                h.street,
+            ).joinToString(", ")
+        } ?: "маршрута нет"
     }
 
     /** Notification access over the car's ADB; failing that, the system screen (if the firmware has it). */
@@ -772,6 +848,7 @@ class MainActivity : Activity() {
         st.append("\nДоступ к уведомлениям: ")
             .append(if (naviAccess) "есть" else "нет (нажмите «Дать доступ к уведомлениям»)")
         st.append("\nСлушатель уведомлений: ").append(if (NaviLog.connected) "подключён" else "не подключён")
+        st.append("\nДля приборки сейчас: ").append(naviStatus())
         st.append("\nПоследнее уведомление Навигатора: ").append(
             NaviLog.lastPostAt.takeIf { it > 0 }?.let { naviTime.format(Date(it)) } ?: "в этом запуске не было"
         )
@@ -878,6 +955,7 @@ class MainActivity : Activity() {
                 "слева ${bsdText(bsd.left)}, справа ${bsdText(bsd.right)}"
             }
         )
+        car.append("\nНавигатор: ").append(naviStatus())
         if (LiveState.carInfo.isNotBlank()) car.append("\nГоловное устройство: ").append(LiveState.carInfo)
         if (LiveState.adbSystem.isNotBlank()) car.append("\nСистема: ").append(LiveState.adbSystem)
         textAdb.text = car.toString()
@@ -895,6 +973,7 @@ class MainActivity : Activity() {
         private const val BSD_PREVIEW_MS = 3_000L
         private const val MAX_NAVI_IMAGES = 40
         private const val NAVI_IMAGES_EVERY_MS = 2_000L
+        private const val NAVI_PREVIEW_MS = 5_000L
         private val naviTime = SimpleDateFormat("dd.MM HH:mm:ss", Locale.US)
     }
 }

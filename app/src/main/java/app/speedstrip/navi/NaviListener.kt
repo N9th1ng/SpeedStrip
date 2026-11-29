@@ -7,13 +7,15 @@ import android.os.Build
 import android.provider.Settings
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
+import android.util.Log
 import app.speedstrip.LiveState
 import app.speedstrip.Prefs
 
 /**
  * Receives the notifications of every app once notification access is granted (the system binds it).
- * Only Yandex Navigator and Yandex Maps are recorded ([NaviCapture], [NaviLog]); of the others just
- * the package name is counted. Callbacks run on the main thread.
+ * Only Yandex Navigator and Yandex Maps are read: their guidance becomes the cluster card
+ * ([NaviHints]) and, while the diagnostic is on, a record ([NaviCapture], [NaviLog]). Of other apps
+ * just the package name is counted. Callbacks run on the main thread.
  */
 class NaviListener : NotificationListenerService() {
 
@@ -26,6 +28,7 @@ class NaviListener : NotificationListenerService() {
 
     override fun onListenerDisconnected() {
         NaviLog.connected = false
+        NaviHints.clear() // no more updates: an old arrow must not stay on the cluster
         LiveState.changed()
     }
 
@@ -34,20 +37,34 @@ class NaviListener : NotificationListenerService() {
             NaviLog.onOther(sbn.packageName)
             return
         }
-        if (!Prefs(this).naviDiag) return
-        val record = runCatching { NaviCapture.record(this, sbn) { NaviLog.saveImage(this, it) } }
-            .getOrElse {
-                NaviRecord(
-                    sbn.packageName, NaviCapture.keyOf(sbn),
-                    listOf("ошибка разбора: ${it.javaClass.simpleName}: ${it.message}"),
-                )
-            }
-        NaviLog.onPosted(this, record)
+        val prefs = Prefs(this)
+        val hints = prefs.naviHints
+        val diag = prefs.naviDiag
+        if (!hints && !diag) return
+        // Inflated once for both users.
+        val layouts = runCatching { NaviViews.inflate(this, sbn.notification) }
+            .onFailure { Log.w("SpeedStrip", "navi layouts: ${it.message}") }
+            .getOrDefault(emptyList())
+        if (diag) {
+            val record = runCatching { NaviCapture.record(this, sbn, layouts) { NaviLog.saveImage(this, it) } }
+                .getOrElse {
+                    NaviRecord(
+                        sbn.packageName, NaviCapture.keyOf(sbn),
+                        listOf("ошибка разбора: ${it.javaClass.simpleName}: ${it.message}"),
+                    )
+                }
+            NaviLog.onPosted(this, record)
+        }
+        if (hints) {
+            runCatching { NaviHints.onPosted(sbn, layouts) }
+                .onFailure { Log.w("SpeedStrip", "navi hint: ${it.message}") }
+        }
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
-        if (!NaviHistory.isNavigator(sbn.packageName) || !Prefs(this).naviDiag) return
-        NaviLog.onRemoved(this, sbn.packageName, NaviCapture.keyOf(sbn))
+        if (!NaviHistory.isNavigator(sbn.packageName)) return
+        NaviHints.onRemoved(sbn)
+        if (Prefs(this).naviDiag) NaviLog.onRemoved(this, sbn.packageName, NaviCapture.keyOf(sbn))
     }
 
     companion object {
@@ -69,5 +86,8 @@ class NaviListener : NotificationListenerService() {
         fun rebind(context: Context) {
             runCatching { requestRebind(component(context)) }
         }
+
+        /** The shell command that gives notification access. */
+        fun allowCommand(context: Context) = "cmd notification allow_listener ${component(context).flattenToString()}"
     }
 }

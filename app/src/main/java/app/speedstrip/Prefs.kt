@@ -2,6 +2,7 @@ package app.speedstrip
 
 import android.content.Context
 import android.content.SharedPreferences
+import app.speedstrip.navi.NaviGeometry
 
 /** Where the speed comes from. */
 enum class SourceMode { AUTO, BYD, GPS, SIMULATION }
@@ -94,6 +95,29 @@ class Prefs(context: Context) {
         get() = sp.getBoolean(KEY_BLIND_SPOT_DIAG, true)
         set(v) = sp.edit().putBoolean(KEY_BLIND_SPOT_DIAG, v).apply()
 
+    /** Show Yandex Navigator's next maneuver on the cluster (needs notification access). */
+    var naviHints: Boolean
+        get() = sp.getBoolean(KEY_NAVI_HINTS, true)
+        set(v) = sp.edit().putBoolean(KEY_NAVI_HINTS, v).apply()
+
+    /** Also the street under the distance. */
+    var naviStreet: Boolean
+        get() = sp.getBoolean(KEY_NAVI_STREET, true)
+        set(v) = sp.edit().putBoolean(KEY_NAVI_STREET, v).apply()
+
+    // Navigator card: centre in % of the display, height in % of the display height.
+    var naviXPercent: Int
+        get() = sp.getInt(KEY_NAVI_X, NaviGeometry.DEFAULT_X)
+        set(v) = sp.edit().putInt(KEY_NAVI_X, v).apply()
+
+    var naviYPercent: Int
+        get() = sp.getInt(KEY_NAVI_Y, NaviGeometry.DEFAULT_Y)
+        set(v) = sp.edit().putInt(KEY_NAVI_Y, v).apply()
+
+    var naviSizePercent: Int
+        get() = sp.getInt(KEY_NAVI_SIZE, NaviGeometry.DEFAULT_SIZE)
+        set(v) = sp.edit().putInt(KEY_NAVI_SIZE, v).apply()
+
     /** Diagnostic: record Yandex Navigator's notifications (needs notification access). */
     var naviDiag: Boolean
         get() = sp.getBoolean(KEY_NAVI_DIAG, true)
@@ -181,6 +205,11 @@ class Prefs(context: Context) {
         const val KEY_FORCED_FID = "forced_fid"
         const val KEY_BLIND_SPOT_DIAG = "blind_spot_diag"
         const val KEY_NAVI_DIAG = "navi_diag"
+        const val KEY_NAVI_HINTS = "navi_hints"
+        const val KEY_NAVI_STREET = "navi_street"
+        const val KEY_NAVI_X = "navi_x"
+        const val KEY_NAVI_Y = "navi_y"
+        const val KEY_NAVI_SIZE = "navi_size"
         const val KEY_BSD_EDGES = "bsd_edges"
         const val KEY_BSD_SLANT = "bsd_slant"
         const val KEY_BSD_ALARM_WIDTH = "bsd_alarm_width"

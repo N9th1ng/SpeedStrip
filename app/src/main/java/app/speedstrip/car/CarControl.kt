@@ -20,8 +20,9 @@ object CarControl {
     /**
      * Grants, once, only what is still missing (re-granting on every start broke a DiLink 3 unit in
      * BYDMate): drawing over apps, seeing BYD's projection displays (PROJECT_MEDIA), location for the
-     * GPS fallback, WRITE_SECURE_SETTINGS (needed later to bring ADB back after a reboot) and the
-     * battery-optimisation whitelist (an extra exemption for starting the service in the background).
+     * GPS fallback, WRITE_SECURE_SETTINGS (needed later to bring ADB back after a reboot), the
+     * battery-optimisation whitelist (an extra exemption for starting the service in the background)
+     * and, while the navigator card is on, notification access (it reads Yandex Navigator's hints).
      * Returns the shell output ("" when nothing was missing or everything succeeded silently).
      */
     fun grantMissing(context: Context): String {
@@ -39,8 +40,11 @@ object CarControl {
         }
         val pm = context.getSystemService(PowerManager::class.java)
         if (!pm.isIgnoringBatteryOptimizations(pkg)) cmds += "cmd deviceidle whitelist +$pkg"
+        val listener = Prefs(context).naviHints && !NaviListener.accessGranted(context)
+        if (listener) cmds += NaviListener.allowCommand(context)
         if (cmds.isEmpty()) return ""
         val out = CarAdb.shell(context, cmds.joinToString("; ") { "$it 2>&1" }).trim()
+        if (listener) NaviListener.rebind(context)
         EventLog.add(context, "выданы разрешения: ${cmds.size}" + if (out.isNotBlank()) " ($out)" else "")
         return out
     }
@@ -61,8 +65,7 @@ object CarControl {
      * look for the screen in the car's settings, then asks the system to bind the listener.
      */
     fun allowNotificationListener(context: Context): String {
-        val cn = NaviListener.component(context).flattenToString()
-        val out = CarAdb.shell(context, "cmd notification allow_listener $cn 2>&1").trim()
+        val out = CarAdb.shell(context, NaviListener.allowCommand(context) + " 2>&1").trim()
         NaviListener.rebind(context)
         EventLog.add(context, "доступ к уведомлениям: выдан" + if (out.isNotBlank()) " ($out)" else "")
         return out
