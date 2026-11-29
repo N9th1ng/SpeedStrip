@@ -8,6 +8,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.provider.Settings
 import android.text.Editable
 import android.text.TextWatcher
@@ -23,6 +24,8 @@ import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
 import app.speedstrip.car.BlindSpotSignals
+import app.speedstrip.car.BsdLevel
+import app.speedstrip.car.BsdSides
 import app.speedstrip.car.CarAdb
 import app.speedstrip.car.CarControl
 import app.speedstrip.car.SignalLog
@@ -67,6 +70,11 @@ class MainActivity : Activity() {
     private lateinit var seekWidth: SeekBar
     private lateinit var switchCalibration: Switch
     private lateinit var switchAutoProjection: Switch
+    private lateinit var switchBsdEdges: Switch
+    private lateinit var labelBsdSlant: TextView
+    private lateinit var seekBsdSlant: SeekBar
+    private lateinit var labelBsdWidth: TextView
+    private lateinit var seekBsdWidth: SeekBar
     private lateinit var switchBlindSpotDiag: Switch
     private lateinit var textBlindSpot: TextView
     private lateinit var textBlindSpotChanges: TextView
@@ -154,6 +162,11 @@ class MainActivity : Activity() {
         seekWidth = findViewById(R.id.seekWidth)
         switchCalibration = findViewById(R.id.switchCalibration)
         switchAutoProjection = findViewById(R.id.switchAutoProjection)
+        switchBsdEdges = findViewById(R.id.switchBsdEdges)
+        labelBsdSlant = findViewById(R.id.labelBsdSlant)
+        seekBsdSlant = findViewById(R.id.seekBsdSlant)
+        labelBsdWidth = findViewById(R.id.labelBsdWidth)
+        seekBsdWidth = findViewById(R.id.seekBsdWidth)
         switchBlindSpotDiag = findViewById(R.id.switchBlindSpotDiag)
         textBlindSpot = findViewById(R.id.textBlindSpot)
         textBlindSpotChanges = findViewById(R.id.textBlindSpotChanges)
@@ -280,15 +293,22 @@ class MainActivity : Activity() {
         renderHeight()
     }
 
-    /** A SeekBar for a percentage setting in [min]..[max]; saves on every move. */
-    private fun bindPercent(bar: SeekBar, min: Int, max: Int, get: () -> Int, set: (Int) -> Unit) {
+    /** A SeekBar for a percentage setting in [min]..[max]; saves on every move, then calls [render]. */
+    private fun bindPercent(
+        bar: SeekBar,
+        min: Int,
+        max: Int,
+        get: () -> Int,
+        render: () -> Unit = { renderHeight() },
+        set: (Int) -> Unit,
+    ) {
         bar.max = max - min
         bar.progress = get().coerceIn(min, max) - min
         bar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
                 if (!fromUser) return
                 set(progress + min)
-                renderHeight()
+                render()
             }
             override fun onStartTrackingTouch(seekBar: SeekBar) = Unit
             override fun onStopTrackingTouch(seekBar: SeekBar) = Unit
@@ -565,6 +585,27 @@ class MainActivity : Activity() {
     // ---- blind spots (diagnostic) ----
 
     private fun setupBlindSpot() {
+        switchBsdEdges.isChecked = prefs.bsdEdges
+        switchBsdEdges.setOnCheckedChangeListener { _, checked ->
+            prefs.bsdEdges = checked
+            renderStatus()
+        }
+        val renderBsd = { renderBsdLabels() }
+        bindPercent(seekBsdSlant, EdgeGeometry.MIN_SLANT, EdgeGeometry.MAX_SLANT, { prefs.bsdSlantPercent }, renderBsd) {
+            prefs.bsdSlantPercent = it
+        }
+        bindPercent(
+            seekBsdWidth, EdgeGeometry.MIN_ALARM_WIDTH, EdgeGeometry.MAX_ALARM_WIDTH,
+            { prefs.bsdAlarmWidthPercent }, renderBsd,
+        ) { prefs.bsdAlarmWidthPercent = it }
+        renderBsdLabels()
+        findViewById<Button>(R.id.buttonBsdPreviewQuiet).setOnClickListener {
+            previewBsd(BsdSides(BsdLevel.QUIET, BsdLevel.NONE))
+        }
+        findViewById<Button>(R.id.buttonBsdPreviewAlarm).setOnClickListener {
+            previewBsd(BsdSides(BsdLevel.NONE, BsdLevel.ALARM))
+        }
+
         switchBlindSpotDiag.isChecked = prefs.blindSpotDiag
         switchBlindSpotDiag.setOnCheckedChangeListener { _, checked ->
             prefs.blindSpotDiag = checked
@@ -581,6 +622,31 @@ class MainActivity : Activity() {
                 .setNegativeButton("Отмена", null)
                 .show()
         }
+    }
+
+    private fun renderBsdLabels() {
+        labelBsdSlant.text = "Наклон края: ${prefs.bsdSlantPercent} % ширины экрана"
+        labelBsdWidth.text = "Ширина тревоги: ${prefs.bsdAlarmWidthPercent} % ширины экрана"
+    }
+
+    /** Shows [sides] on the cluster for a few seconds (the service draws it). */
+    private fun previewBsd(sides: BsdSides) {
+        when {
+            !prefs.bsdEdges -> toast("Сначала включите подсветку края приборки.")
+            LiveState.overlayDisplay == null ->
+                toast("Подсветка работает только при способе вывода «Оверлей», когда полоса на приборке.")
+            else -> {
+                LiveState.bsdPreview = sides
+                LiveState.bsdPreviewUntil = SystemClock.elapsedRealtime() + BSD_PREVIEW_MS
+                LiveState.changed()
+            }
+        }
+    }
+
+    private fun bsdText(level: BsdLevel): String = when (level) {
+        BsdLevel.NONE -> "пусто"
+        BsdLevel.QUIET -> "машина"
+        BsdLevel.ALARM -> "тревога"
     }
 
     private fun renderBlindSpot() {
@@ -633,6 +699,14 @@ class MainActivity : Activity() {
                 else -> "выключена"
             }
         )
+        car.append("\nСлепые зоны: ").append(
+            if (!prefs.bsdEdges) {
+                "подсветка выключена"
+            } else {
+                val bsd = LiveState.blindSpot.current(SystemClock.elapsedRealtime())
+                "слева ${bsdText(bsd.left)}, справа ${bsdText(bsd.right)}"
+            }
+        )
         if (LiveState.carInfo.isNotBlank()) car.append("\nГоловное устройство: ").append(LiveState.carInfo)
         if (LiveState.adbSystem.isNotBlank()) car.append("\nСистема: ").append(LiveState.adbSystem)
         textAdb.text = car.toString()
@@ -646,5 +720,6 @@ class MainActivity : Activity() {
     companion object {
         private const val REQUEST_LOCATION = 1
         private const val RECENT_CHANGES = 60
+        private const val BSD_PREVIEW_MS = 3_000L
     }
 }

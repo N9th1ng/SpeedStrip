@@ -398,6 +398,70 @@
             android:textIsSelectable="true"
             android:textSize="12sp" />
 
+        <!-- Blind spots on the cluster -->
+        <TextView style="@style/SectionTitle" android:text="Слепые зоны на приборке" />
+
+        <Switch
+            android:id="@+id/switchBsdEdges"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Подсвечивать край приборки, когда сбоку машина"
+            android:textSize="16sp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Тонкая жёлтая полоска у края — машина в слепой зоне с этой стороны. Широкая красная мигающая — машина в зоне и включён поворотник в её сторону. Нужны ADB машины и способ вывода «Оверлей»."
+            android:textSize="13sp" />
+
+        <TextView
+            android:id="@+id/labelBsdSlant"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp" />
+
+        <SeekBar
+            android:id="@+id/seekBsdSlant"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <TextView
+            android:id="@+id/labelBsdWidth"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp" />
+
+        <SeekBar
+            android:id="@+id/seekBsdWidth"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/buttonBsdPreviewQuiet"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Проверить: тихо слева" />
+
+            <Button
+                android:id="@+id/buttonBsdPreviewAlarm"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Проверить: тревога справа" />
+        </LinearLayout>
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Кнопки проверки показывают подсветку на приборке на 3 секунды. «Наклон края» подгоняет полосу под скошенный край приборки: чем больше, тем сильнее она уходит внутрь книзу."
+            android:textSize="13sp" />
+
         <!-- Blind spots (diagnostic) -->
         <TextView style="@style/SectionTitle" android:text="Слепые зоны: диагностика" />
 
