@@ -27,6 +27,7 @@ import android.view.Display
 import app.speedstrip.car.CarAdb
 import app.speedstrip.car.CarControl
 import app.speedstrip.car.ClusterPick
+import app.speedstrip.car.BsdSides
 import app.speedstrip.car.DumpsysDisplays
 import app.speedstrip.helper.HelperSignals
 import app.speedstrip.speed.AutoSpeedSource
@@ -56,6 +57,9 @@ class OverlayService : Service() {
     private var config = StripConfig()
     private var source: SpeedSource? = null
     private var overlay: OverlayWindow? = null
+    private var edges: EdgeWindows? = null
+    private val liveListener: () -> Unit = { applyBsd() }
+    private val bsdCheck = Runnable { applyBsd() }
     private var lastSpeed: Float? = null
     private var lastSpeedAt = 0L
     private var destroyed = false
@@ -125,6 +129,7 @@ class OverlayService : Service() {
         LiveState.serviceRunning = true
         config = prefs.stripConfig()
         prefs.sp.registerOnSharedPreferenceChangeListener(prefListener)
+        LiveState.addListener(liveListener)
         displayManager().registerDisplayListener(displayListener, main)
         val filter = IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_ON)
@@ -171,10 +176,12 @@ class OverlayService : Service() {
         main.removeCallbacksAndMessages(null)
         runCatching { unregisterReceiver(screenReceiver) }
         prefs.sp.unregisterOnSharedPreferenceChangeListener(prefListener)
+        LiveState.removeListener(liveListener)
         displayManager().unregisterDisplayListener(displayListener)
         source?.stop()
         source = null
         removeOverlay()
+        removeEdges()
         worker.shutdownNow()
         if (LiveState.projectionOnHere) {
             // Best effort (the process may still be alive, e.g. the strip was switched off in settings).
@@ -211,6 +218,7 @@ class OverlayService : Service() {
         lastSpeed = null
         LiveState.speedKmh = null
         removeOverlay()
+        removeEdges()
         setWantedActivity(null)
         LiveState.outputLabel = "ожидание: экран выключен"
         EventLog.add(this, reason)
@@ -350,6 +358,7 @@ class OverlayService : Service() {
         if (destroyed) return
         if (!prefs.enabled || !live) {
             removeOverlay()
+            removeEdges()
             setWantedActivity(null)
             return
         }
@@ -375,15 +384,18 @@ class OverlayService : Service() {
                     }
                 }
                 setOutputLabel("оверлей на ${DisplayTargets.describe(display)}")
+                updateEdges(display)
             }
             is Target.Activity -> {
                 removeOverlay()
+                removeEdges()
                 setWantedActivity(target.displayId)
                 setOutputLabel("окно через ADB на дисплее #${target.displayId}")
                 requestTick()
             }
             is Target.None -> {
                 removeOverlay()
+                removeEdges()
                 setWantedActivity(null)
                 setOutputLabel("нет")
                 setProblem(target.reason)
@@ -404,6 +416,48 @@ class OverlayService : Service() {
         overlay?.remove()
         overlay = null
         LiveState.overlayDisplay = null
+    }
+
+    // ---- blind-spot edges ----
+
+    /** Keeps the two edge windows on [display] (the strip's display), or removes them when switched off. */
+    private fun updateEdges(display: Display) {
+        if (!prefs.bsdEdges || !Settings.canDrawOverlays(this)) {
+            removeEdges()
+            return
+        }
+        val spec = EdgeWindows.specFor(display, prefs)
+        val current = edges
+        if (current != null && current.displayId == display.displayId && current.spec == spec) return
+        removeEdges()
+        try {
+            edges = EdgeWindows.attach(this, display, spec)
+        } catch (e: Exception) {
+            Log.w(TAG, "edge windows attach failed", e)
+            EventLog.add(this, "слепые зоны: не удалось вывести края на #${display.displayId}: ${e.message}")
+        }
+        applyBsd()
+    }
+
+    private fun removeEdges() {
+        main.removeCallbacks(bsdCheck)
+        edges?.remove()
+        edges = null
+    }
+
+    /**
+     * Shows the settings-screen preview while it lasts, else the car's levels (off once the helper is
+     * silent). While anything is lit it looks again every [BSD_CHECK_MS], so a warning cannot stay on
+     * after the data stops or the preview ends.
+     */
+    private fun applyBsd() {
+        main.removeCallbacks(bsdCheck)
+        val e = edges ?: return
+        val now = SystemClock.elapsedRealtime()
+        val preview = LiveState.bsdPreview?.takeIf { now < LiveState.bsdPreviewUntil }
+        val sides = preview ?: LiveState.blindSpot.current(now)
+        e.show(sides)
+        if (sides != BsdSides.OFF) main.postDelayed(bsdCheck, BSD_CHECK_MS)
     }
 
     private fun setWantedActivity(displayId: Int?) {
@@ -509,8 +563,12 @@ class OverlayService : Service() {
             }
             Prefs.KEY_HEIGHT, Prefs.KEY_DISPLAY, Prefs.KEY_OUTPUT,
             Prefs.KEY_STRIP_X, Prefs.KEY_STRIP_Y, Prefs.KEY_STRIP_WIDTH, Prefs.KEY_CALIBRATION -> updateOutput()
-            Prefs.KEY_SOURCE, Prefs.KEY_FORCED_FID, Prefs.KEY_BLIND_SPOT_DIAG, Prefs.KEY_BSD_EDGES ->
-                if (live) startSource()
+            Prefs.KEY_SOURCE, Prefs.KEY_FORCED_FID, Prefs.KEY_BLIND_SPOT_DIAG -> if (live) startSource()
+            Prefs.KEY_BSD_EDGES -> {
+                if (live) startSource() // the helper reads the LCA levels only while the edges are on
+                updateOutput()
+            }
+            Prefs.KEY_BSD_SLANT, Prefs.KEY_BSD_ALARM_WIDTH -> updateOutput()
             Prefs.KEY_USE_ADB -> {
                 if (live) startSource()
                 updateOutput()
@@ -561,6 +619,7 @@ class OverlayService : Service() {
 
     companion object {
         private const val TAG = "SpeedStrip"
+        private const val BSD_CHECK_MS = 500L
         private const val CHANNEL_ID = "strip"
         private const val NOTIFICATION_ID = 1
         private const val STALE_MS = 4_000L

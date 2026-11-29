@@ -31,16 +31,18 @@ class OverlayWindow private constructor(
             return StripSpec(StripGeometry.rect(size.x, size.y, prefs), prefs.calibration)
         }
 
-        /** Throws if the window cannot be added (no permission, display gone, etc.). */
-        fun attach(context: Context, display: Display, spec: StripSpec): OverlayWindow {
+        /** A context for overlay windows on [display]. */
+        fun windowContext(context: Context, display: Display): Context {
             val displayContext = context.createDisplayContext(display)
-            val windowContext = if (Build.VERSION.SDK_INT >= 30) {
+            return if (Build.VERSION.SDK_INT >= 30) {
                 displayContext.createWindowContext(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, null)
             } else {
                 displayContext
             }
-            val wm = windowContext.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+        }
 
+        /** Parameters of an overlay window at ([x], [y]); [width] and [height] may be MATCH_PARENT. */
+        fun layoutParams(display: Display, x: Int, y: Int, width: Int, height: Int, title: String): WindowManager.LayoutParams {
             var flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
                 WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
@@ -49,22 +51,36 @@ class OverlayWindow private constructor(
             if (display.displayId == Display.DEFAULT_DISPLAY) {
                 flags = flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
             }
-            val r = spec.rect
-            val lp = WindowManager.LayoutParams(
-                if (spec.calibration) WindowManager.LayoutParams.MATCH_PARENT else r.width,
-                if (spec.calibration) WindowManager.LayoutParams.MATCH_PARENT else r.height,
+            return WindowManager.LayoutParams(
+                width,
+                height,
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
                 flags,
                 PixelFormat.TRANSLUCENT,
             ).apply {
                 gravity = Gravity.TOP or Gravity.START
-                x = if (spec.calibration) 0 else r.left
-                y = if (spec.calibration) 0 else r.top
-                title = "SpeedStrip"
+                this.x = x
+                this.y = y
+                this.title = title
                 if (Build.VERSION.SDK_INT >= 28) {
                     layoutInDisplayCutoutMode =
                         WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
                 }
+            }
+        }
+
+        /** Throws if the window cannot be added (no permission, display gone, etc.). */
+        fun attach(context: Context, display: Display, spec: StripSpec): OverlayWindow {
+            val windowContext = windowContext(context, display)
+            val wm = windowContext.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+            val r = spec.rect
+            val lp = if (spec.calibration) {
+                layoutParams(
+                    display, 0, 0,
+                    WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT, "SpeedStrip",
+                )
+            } else {
+                layoutParams(display, r.left, r.top, r.width, r.height, "SpeedStrip")
             }
             val view: View = if (spec.calibration) {
                 val size = DisplayTargets.size(display)
