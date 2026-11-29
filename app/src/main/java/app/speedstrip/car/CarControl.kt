@@ -12,6 +12,7 @@ import app.speedstrip.ClusterStripActivity
 import app.speedstrip.EventLog
 import app.speedstrip.LiveState
 import app.speedstrip.Prefs
+import app.speedstrip.navi.NaviListener
 
 /** Shell-user actions on the head unit, all over [CarAdb]. Blocking: call off the main thread. */
 object CarControl {
@@ -54,6 +55,18 @@ object CarControl {
         }
         mode == AppOpsManager.MODE_ALLOWED
     }.getOrDefault(false)
+
+    /**
+     * Gives the app notification access (for the navigator hints) from the shell, so nobody has to
+     * look for the screen in the car's settings, then asks the system to bind the listener.
+     */
+    fun allowNotificationListener(context: Context): String {
+        val cn = NaviListener.component(context).flattenToString()
+        val out = CarAdb.shell(context, "cmd notification allow_listener $cn 2>&1").trim()
+        NaviListener.rebind(context)
+        EventLog.add(context, "доступ к уведомлениям: выдан" + if (out.isNotBlank()) " ($out)" else "")
+        return out
+    }
 
     /** Every display, including private ones the app itself cannot see. */
     fun displays(context: Context): List<ShellDisplay> =

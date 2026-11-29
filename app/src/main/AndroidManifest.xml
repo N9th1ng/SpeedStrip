@@ -22,6 +22,9 @@
     <!-- Package visibility (Android 11+): BYD's autostart screen and launcher apps (BydDevelopmentTools). -->
     <queries>
         <package android:name="com.byd.appstartmanagement" />
+        <!-- Navigator hints diagnostic: versions, and the icons in their notifications. -->
+        <package android:name="ru.yandex.yandexnavi" />
+        <package android:name="ru.yandex.yandexmaps" />
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
@@ -66,6 +69,18 @@
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Speed-colored strip shown on the car instrument cluster" />
+        </service>
+
+        <!-- Navigator hints diagnostic. Bound by the system once notification access is granted
+             (from the car's ADB: cmd notification allow_listener). -->
+        <service
+            android:name=".navi.NaviListener"
+            android:exported="false"
+            android:label="Полоса скорости: подсказки Навигатора"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
         </service>
 
         <receiver

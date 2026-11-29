@@ -509,6 +509,104 @@
             android:textIsSelectable="true"
             android:textSize="12sp" />
 
+        <!-- Navigator hints (diagnostic) -->
+        <TextView style="@style/SectionTitle" android:text="Навигатор: диагностика" />
+
+        <Switch
+            android:id="@+id/switchNaviDiag"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Записывать подсказки Яндекс Навигатора"
+            android:textSize="16sp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Как проверить: 1) нажмите «Дать доступ к уведомлениям» (нужен ADB машины); 2) в Навигаторе включите Настройки → Навигация → «Фоновое ведение» и «Подсказки в фоновом режиме»; 3) нажмите «Очистить», проложите маршрут и проедьте несколько поворотов: часть пути с открытым Навигатором, часть свернув его (например, открыв музыку); 4) сфотографируйте этот блок целиком, вместе с картинками. Записи сохраняются, даже если выключить машину."
+            android:textSize="13sp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/buttonNaviAccess"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Дать доступ к уведомлениям" />
+
+            <Button
+                android:id="@+id/buttonNaviClear"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Очистить" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/textNavi"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:fontFamily="monospace"
+            android:textIsSelectable="true"
+            android:textSize="12sp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="Картинки из уведомлений (новые слева)"
+            android:textSize="13sp"
+            android:textStyle="bold" />
+
+        <!-- Mid grey: white and black icons both stay visible. -->
+        <HorizontalScrollView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="#FF6E6E6E">
+
+            <LinearLayout
+                android:id="@+id/layoutNaviImages"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:padding="4dp" />
+        </HorizontalScrollView>
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="Сейчас в уведомлениях"
+            android:textSize="13sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/textNaviNow"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:fontFamily="monospace"
+            android:textIsSelectable="true"
+            android:textSize="12sp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="Изменения (новые сверху)"
+            android:textSize="13sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/textNaviHistory"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:fontFamily="monospace"
+            android:textIsSelectable="true"
+            android:textSize="12sp" />
+
         <!-- Event log -->
         <TextView style="@style/SectionTitle" android:text="Журнал (новые сверху)" />
 

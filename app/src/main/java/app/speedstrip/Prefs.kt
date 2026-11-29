@@ -94,6 +94,11 @@ class Prefs(context: Context) {
         get() = sp.getBoolean(KEY_BLIND_SPOT_DIAG, true)
         set(v) = sp.edit().putBoolean(KEY_BLIND_SPOT_DIAG, v).apply()
 
+    /** Diagnostic: record Yandex Navigator's notifications (needs notification access). */
+    var naviDiag: Boolean
+        get() = sp.getBoolean(KEY_NAVI_DIAG, true)
+        set(v) = sp.edit().putBoolean(KEY_NAVI_DIAG, v).apply()
+
     // Strip position on the target display, in % of its size (the visible area of BYD's surface varies).
     var stripXPercent: Int
         get() = sp.getInt(KEY_STRIP_X, 0)
@@ -175,6 +180,7 @@ class Prefs(context: Context) {
         const val KEY_USE_ADB = "use_car_adb"
         const val KEY_FORCED_FID = "forced_fid"
         const val KEY_BLIND_SPOT_DIAG = "blind_spot_diag"
+        const val KEY_NAVI_DIAG = "navi_diag"
         const val KEY_BSD_EDGES = "bsd_edges"
         const val KEY_BSD_SLANT = "bsd_slant"
         const val KEY_BSD_ALARM_WIDTH = "bsd_alarm_width"

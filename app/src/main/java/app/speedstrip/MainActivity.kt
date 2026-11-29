@@ -5,6 +5,8 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.BitmapFactory
+import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -12,11 +14,14 @@ import android.os.SystemClock
 import android.provider.Settings
 import android.text.Editable
 import android.text.TextWatcher
+import android.view.Gravity
 import android.view.View
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.EditText
+import android.widget.ImageView
+import android.widget.LinearLayout
 import android.widget.RadioGroup
 import android.widget.SeekBar
 import android.widget.Spinner
@@ -29,6 +34,12 @@ import app.speedstrip.car.BsdSides
 import app.speedstrip.car.CarAdb
 import app.speedstrip.car.CarControl
 import app.speedstrip.car.SignalLog
+import app.speedstrip.navi.NaviHistory
+import app.speedstrip.navi.NaviListener
+import app.speedstrip.navi.NaviLog
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import kotlin.math.roundToInt
@@ -78,10 +89,21 @@ class MainActivity : Activity() {
     private lateinit var switchBlindSpotDiag: Switch
     private lateinit var textBlindSpot: TextView
     private lateinit var textBlindSpotChanges: TextView
+    private lateinit var switchNaviDiag: Switch
+    private lateinit var textNavi: TextView
+    private lateinit var layoutNaviImages: LinearLayout
+    private lateinit var textNaviNow: TextView
+    private lateinit var textNaviHistory: TextView
     private lateinit var textEvents: TextView
 
     private var displayChoices: List<String?> = emptyList() // spinner position -> display name (null = auto)
     private var populatingDisplays = false
+    // Navigator diagnostic: what is on screen now, so frequent status updates skip unchanged parts.
+    private var naviShownVersion = -1
+    private var naviShownImages = -1
+    private var naviImagesAt = 0L
+    private var naviAccess = false
+    private var naviApps = ""
     private val liveListener: () -> Unit = { renderStatus() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -99,6 +121,7 @@ class MainActivity : Activity() {
         setupOutput()
         setupDisplays()
         setupBlindSpot()
+        setupNavi()
     }
 
     override fun onResume() {
@@ -106,6 +129,7 @@ class MainActivity : Activity() {
         LiveState.addListener(liveListener)
         updatePermissionButtons()
         refreshDisplayList()
+        refreshNaviInfo()
         renderStatus()
         remindAutostartAfterUpdate()
         refreshAdbSystem()
@@ -170,6 +194,11 @@ class MainActivity : Activity() {
         switchBlindSpotDiag = findViewById(R.id.switchBlindSpotDiag)
         textBlindSpot = findViewById(R.id.textBlindSpot)
         textBlindSpotChanges = findViewById(R.id.textBlindSpotChanges)
+        switchNaviDiag = findViewById(R.id.switchNaviDiag)
+        textNavi = findViewById(R.id.textNavi)
+        layoutNaviImages = findViewById(R.id.layoutNaviImages)
+        textNaviNow = findViewById(R.id.textNaviNow)
+        textNaviHistory = findViewById(R.id.textNaviHistory)
         textEvents = findViewById(R.id.textEvents)
     }
 
@@ -663,6 +692,148 @@ class MainActivity : Activity() {
             .ifBlank { "изменений пока не было" }
     }
 
+    // ---- navigator hints (diagnostic) ----
+
+    private fun setupNavi() {
+        switchNaviDiag.isChecked = prefs.naviDiag
+        switchNaviDiag.setOnCheckedChangeListener { _, checked ->
+            prefs.naviDiag = checked
+            renderStatus()
+        }
+        findViewById<Button>(R.id.buttonNaviAccess).setOnClickListener { grantNaviAccess() }
+        findViewById<Button>(R.id.buttonNaviClear).setOnClickListener {
+            AlertDialog.Builder(this)
+                .setTitle("Очистить записи Навигатора?")
+                .setMessage("Удалятся записанные уведомления и картинки.")
+                .setPositiveButton("Очистить") { _, _ -> NaviLog.clear(this) }
+                .setNegativeButton("Отмена", null)
+                .show()
+        }
+    }
+
+    /** Notification access over the car's ADB; failing that, the system screen (if the firmware has it). */
+    private fun grantNaviAccess() {
+        if (NaviListener.accessGranted(this)) {
+            NaviListener.rebind(this)
+            toast("Доступ к уведомлениям уже есть.")
+            return
+        }
+        toast("Выдаю доступ к уведомлениям через ADB машины…")
+        CarAdb.allowAutoRetry()
+        io.execute {
+            val problem = try {
+                val out = CarControl.allowNotificationListener(this)
+                if (NaviListener.accessGranted(this)) null
+                else "Команда выполнена, но доступа нет." + if (out.isNotBlank()) "\n$out" else ""
+            } catch (e: Exception) {
+                "Ошибка: " + CarAdb.describe(e)
+            }
+            runOnUiThread {
+                if (isFinishing) return@runOnUiThread
+                refreshNaviInfo()
+                renderStatus()
+                if (problem == null) {
+                    toast("Доступ к уведомлениям выдан.")
+                } else {
+                    AlertDialog.Builder(this)
+                        .setTitle("Доступ к уведомлениям")
+                        .setMessage("$problem\n\nМожно попробовать выдать его вручную, если в прошивке есть этот экран.")
+                        .setPositiveButton("Открыть экран") { _, _ -> openNotificationAccessScreen() }
+                        .setNegativeButton("Закрыть", null)
+                        .show()
+                }
+            }
+        }
+    }
+
+    private fun openNotificationAccessScreen() {
+        try {
+            startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+        } catch (e: Exception) {
+            toast("Экрана доступа к уведомлениям в прошивке нет. Подключите ADB машины и нажмите кнопку ещё раз.")
+        }
+    }
+
+    /** Navigator versions and notification access (package manager calls: not on every status update). */
+    private fun refreshNaviInfo() {
+        naviAccess = NaviListener.accessGranted(this)
+        val navi = appVersion(NaviHistory.NAVIGATOR)
+        val maps = appVersion(NaviHistory.MAPS)
+        naviApps = "Яндекс Навигатор: " + (navi?.let { "$it (стрелку отдаёт с 31.0.2)" } ?: "не найден") +
+            "\nЯндекс Карты: " + (maps ?: "не найдены")
+    }
+
+    private fun appVersion(pkg: String): String? = runCatching {
+        packageManager.getPackageInfo(pkg, 0).versionName ?: "?"
+    }.getOrNull()
+
+    private fun renderNavi() {
+        val st = StringBuilder(naviApps)
+        st.append("\nДоступ к уведомлениям: ")
+            .append(if (naviAccess) "есть" else "нет (нажмите «Дать доступ к уведомлениям»)")
+        st.append("\nСлушатель уведомлений: ").append(if (NaviLog.connected) "подключён" else "не подключён")
+        st.append("\nПоследнее уведомление Навигатора: ").append(
+            NaviLog.lastPostAt.takeIf { it > 0 }?.let { naviTime.format(Date(it)) } ?: "в этом запуске не было"
+        )
+        if (!prefs.naviDiag) st.append("\nЗапись выключена.")
+        NaviLog.othersText().takeIf { it.isNotBlank() }?.let {
+            st.append("\nУведомления других приложений (только названия): ").append(it)
+        }
+        textNavi.text = st.toString()
+
+        val history = NaviLog.history(this)
+        if (history.version != naviShownVersion) {
+            naviShownVersion = history.version
+            textNaviNow.text = history.currentText().ifBlank { "уведомлений Навигатора сейчас нет" }
+            textNaviHistory.text = history.recent().joinToString("\n").ifBlank { "записей пока нет" }
+        }
+        // At most every 2 s: a navigator that draws the distance into its picture makes a new one each update.
+        val now = SystemClock.elapsedRealtime()
+        if (NaviLog.imagesVersion != naviShownImages && now - naviImagesAt >= NAVI_IMAGES_EVERY_MS) {
+            naviShownImages = NaviLog.imagesVersion
+            naviImagesAt = now
+            renderNaviImages()
+        }
+    }
+
+    /** Every saved picture with its hash, to match the "img:<hash>" references in the records. */
+    private fun renderNaviImages() {
+        layoutNaviImages.removeAllViews()
+        val files = NaviLog.images(this).take(MAX_NAVI_IMAGES)
+        if (files.isEmpty()) {
+            layoutNaviImages.addView(TextView(this).apply {
+                text = "картинок пока нет"
+                setTextColor(Color.WHITE)
+                setPadding(dp(8), dp(8), dp(8), dp(8))
+            })
+            return
+        }
+        for (f in files) {
+            val bmp = runCatching { BitmapFactory.decodeFile(f.path) }.getOrNull() ?: continue
+            val cell = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_HORIZONTAL
+                setPadding(dp(6), dp(6), dp(6), dp(6))
+            }
+            cell.addView(ImageView(this).apply {
+                setImageBitmap(bmp)
+                adjustViewBounds = true
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                maxWidth = dp(240)
+                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(72))
+            })
+            cell.addView(TextView(this).apply {
+                text = "${f.name.removePrefix("img-").removeSuffix(".png")}\n${bmp.width}×${bmp.height}"
+                textSize = 10f
+                setTextColor(Color.WHITE)
+                gravity = Gravity.CENTER
+            })
+            layoutNaviImages.addView(cell)
+        }
+    }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).roundToInt()
+
     // ---- live status ----
 
     private fun renderStatus() {
@@ -712,6 +883,7 @@ class MainActivity : Activity() {
         textAdb.text = car.toString()
 
         renderBlindSpot()
+        renderNavi()
         textEvents.text = EventLog.read(this).ifBlank { "пока пусто" }
     }
 
@@ -721,5 +893,8 @@ class MainActivity : Activity() {
         private const val REQUEST_LOCATION = 1
         private const val RECENT_CHANGES = 60
         private const val BSD_PREVIEW_MS = 3_000L
+        private const val MAX_NAVI_IMAGES = 40
+        private const val NAVI_IMAGES_EVERY_MS = 2_000L
+        private val naviTime = SimpleDateFormat("dd.MM HH:mm:ss", Locale.US)
     }
 }
