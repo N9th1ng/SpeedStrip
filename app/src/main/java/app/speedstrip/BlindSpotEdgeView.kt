@@ -1,6 +1,5 @@
 package app.speedstrip
 
-import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.LinearGradient
@@ -25,7 +24,15 @@ class BlindSpotEdgeView(
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     /** What is drawn; kept while fading out so the band does not vanish at once. */
     private var drawn = BsdLevel.NONE
-    private var blink: ValueAnimator? = null
+    private val blinker = EdgeBlinker()
+
+    /** Blink steps on a plain timer, see [EdgeBlinker]. */
+    private val blinkTick = object : Runnable {
+        override fun run() {
+            alpha = blinker.tick()
+            if (blinker.blinks) postDelayed(this, EdgeBlinker.HALF_PERIOD_MS)
+        }
+    }
 
     var level: BsdLevel = BsdLevel.NONE
         set(value) {
@@ -39,30 +46,17 @@ class BlindSpotEdgeView(
     }
 
     private fun onLevel(value: BsdLevel) {
-        blink?.cancel()
-        blink = null
+        removeCallbacks(blinkTick)
         animate().cancel()
-        if (value == BsdLevel.NONE) {
-            animate().alpha(0f).setDuration(FADE_MS).start()
-            return
+        val target = blinker.set(value)
+        if (value != BsdLevel.NONE) {
+            drawn = value
+            rebuildShader()
+            invalidate()
         }
-        drawn = value
-        rebuildShader()
-        invalidate()
-        animate().alpha(1f).setDuration(FADE_MS).withEndAction {
-            if (level == BsdLevel.ALARM) startBlink()
-        }.start()
-    }
-
-    /** About 2 Hz: down to [BLINK_LOW] and back, [BLINK_HALF_MS] each way. */
-    private fun startBlink() {
-        blink = ValueAnimator.ofFloat(1f, BLINK_LOW).apply {
-            duration = BLINK_HALF_MS
-            repeatMode = ValueAnimator.REVERSE
-            repeatCount = ValueAnimator.INFINITE
-            addUpdateListener { alpha = it.animatedValue as Float }
-            start()
-        }
+        // The short fade is cosmetic: with system animations off it simply jumps to the target.
+        animate().alpha(target).setDuration(FADE_MS).start()
+        if (blinker.blinks) postDelayed(blinkTick, EdgeBlinker.HALF_PERIOD_MS)
     }
 
     private fun rebuildShader() {
@@ -93,8 +87,7 @@ class BlindSpotEdgeView(
     }
 
     override fun onDetachedFromWindow() {
-        blink?.cancel()
-        blink = null
+        removeCallbacks(blinkTick)
         animate().cancel()
         super.onDetachedFromWindow()
     }
@@ -106,7 +99,5 @@ class BlindSpotEdgeView(
         const val ALARM_COLOR = 0xE6FF1744.toInt()
         private const val SOLID_FRACTION = 0.5f
         private const val FADE_MS = 150L
-        private const val BLINK_HALF_MS = 250L
-        private const val BLINK_LOW = 0.15f
     }
 }

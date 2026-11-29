@@ -84,6 +84,7 @@ object SpeedHelper {
                     if (poller.poll(tick) { tx, dev, id -> readRaw(c, tx, dev, id) }) dead = true
                 } catch (t: Throwable) {
                     emit("SIGINFO чтение остановлено: ${t.javaClass.simpleName}: ${t.message}")
+                    poller.stopLines().forEach(::emit) // the app must not keep showing the last levels
                     signals = null
                 }
             }

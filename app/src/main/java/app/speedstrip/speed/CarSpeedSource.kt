@@ -79,8 +79,12 @@ class CarSpeedSource(
                 lastLineAt = SystemClock.elapsedRealtime()
                 note("помощник запущен")
                 if (logSignals) SignalLog.onSession(appContext)
+                // A new helper starts dark: levels from the previous session must not come back.
+                LiveState.blindSpot.reset()
+                LiveState.changed()
                 while (running) {
                     val line = s.readLine() ?: break
+                    if (!running) break // stop() already reset the levels; do not revive them
                     lastLineAt = SystemClock.elapsedRealtime()
                     LiveState.blindSpot.onLine(lastLineAt)
                     if (handle(line.trim(), onSpeed)) backoffMs = 2_000L

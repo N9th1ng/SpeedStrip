@@ -51,6 +51,12 @@ class SignalPollerTest {
         assertEquals(listOf(1098907664, 1098907666), fids)
     }
 
+    @Test fun stopLinesClearEverySignal() {
+        val poller = SignalPoller(SignalPoller.BSD_KEYS) { out += it }
+        // Sent when the helper gives up reading signals mid-session, so no level stays lit.
+        assertEquals(listOf("SIG LCA_L ?stopped", "SIG LCA_R ?stopped"), poller.stopLines())
+    }
+
     @Test fun deadServiceStopsThePoll() {
         val poller = SignalPoller { out += it }
         var reads = 0

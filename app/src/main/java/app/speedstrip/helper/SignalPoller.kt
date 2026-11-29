@@ -71,6 +71,9 @@ internal class SignalPoller(
         emit("SIGDEF $key $device $fid $how")
     }
 
+    /** Lines that clear every signal; sent when reading stops mid-session, so no level stays lit. */
+    fun stopLines(): List<String> = sigs.map { "SIG ${it.key} ?stopped" }
+
     /** Reads what is due on [tick]. Returns true when autoservice died (the caller reconnects). */
     fun poll(tick: Long, read: (tx: Int, device: Int, fid: Int) -> RawReply): Boolean {
         for (s in sigs) {
