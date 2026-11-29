@@ -74,6 +74,11 @@ class Prefs(context: Context) {
         get() = sp.getString(KEY_FORCED_FID, null)?.trim()?.toIntOrNull()
         set(v) = sp.edit().putString(KEY_FORCED_FID, v?.toString()).apply()
 
+    /** Diagnostic: read the blind-spot radar signals along with the car speed and keep a log. */
+    var blindSpotDiag: Boolean
+        get() = sp.getBoolean(KEY_BLIND_SPOT_DIAG, true)
+        set(v) = sp.edit().putBoolean(KEY_BLIND_SPOT_DIAG, v).apply()
+
     // Strip position on the target display, in % of its size (the visible area of BYD's surface varies).
     var stripXPercent: Int
         get() = sp.getInt(KEY_STRIP_X, 0)
@@ -154,6 +159,7 @@ class Prefs(context: Context) {
         const val KEY_OUTPUT = "output_mode"
         const val KEY_USE_ADB = "use_car_adb"
         const val KEY_FORCED_FID = "forced_fid"
+        const val KEY_BLIND_SPOT_DIAG = "blind_spot_diag"
         const val KEY_STRIP_X = "strip_x"
         const val KEY_STRIP_WIDTH = "strip_width"
         const val KEY_STRIP_Y = "strip_y"

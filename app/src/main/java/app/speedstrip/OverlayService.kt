@@ -236,10 +236,13 @@ class OverlayService : Service() {
         val src: SpeedSource = when (prefs.sourceMode) {
             SourceMode.SIMULATION -> SimulatedSpeedSource(prefs)
             SourceMode.GPS -> GpsSpeedSource(this)
-            SourceMode.BYD -> CarSpeedSource(this, prefs.forcedFid)
+            SourceMode.BYD -> CarSpeedSource(this, prefs.forcedFid, prefs.blindSpotDiag)
             SourceMode.AUTO ->
-                if (prefs.useCarAdb) AutoSpeedSource(CarSpeedSource(this, prefs.forcedFid), GpsSpeedSource(this))
-                else GpsSpeedSource(this)
+                if (prefs.useCarAdb) {
+                    AutoSpeedSource(CarSpeedSource(this, prefs.forcedFid, prefs.blindSpotDiag), GpsSpeedSource(this))
+                } else {
+                    GpsSpeedSource(this)
+                }
         }
         source = src
         val started = src.start { v -> main.post { onSpeed(v) } }
@@ -498,7 +501,7 @@ class OverlayService : Service() {
             }
             Prefs.KEY_HEIGHT, Prefs.KEY_DISPLAY, Prefs.KEY_OUTPUT,
             Prefs.KEY_STRIP_X, Prefs.KEY_STRIP_Y, Prefs.KEY_STRIP_WIDTH, Prefs.KEY_CALIBRATION -> updateOutput()
-            Prefs.KEY_SOURCE, Prefs.KEY_FORCED_FID -> if (live) startSource()
+            Prefs.KEY_SOURCE, Prefs.KEY_FORCED_FID, Prefs.KEY_BLIND_SPOT_DIAG -> if (live) startSource()
             Prefs.KEY_USE_ADB -> {
                 if (live) startSource()
                 updateOutput()

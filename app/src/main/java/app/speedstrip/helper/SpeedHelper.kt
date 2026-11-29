@@ -10,13 +10,15 @@ import kotlin.system.exitProcess
 /**
  * Runs on the head unit as the shell user. The app starts it over the car's own ADB:
  *   CLASSPATH=<base.apk> app_process /system/bin --nice-name=speedstrip_helper
- *       app.speedstrip.helper.SpeedHelper <periodMs> [fid]
+ *       app.speedstrip.helper.SpeedHelper <periodMs> [fid] [--signals]
  * and reads its stdout line by line:
  *   "FID <fid> <how>"     the speed feature id in use (how = forced | reflection | reflection-ambiguous | probe)
  *   "SPEED <km/h>"        one reading
  *   "NODATA <why>"        no value this time (raw hex word, status=N, short-reply, remote, nofid)
  *   "INFO <text>"         diagnostics
  *   "ERR <text>"          fatal problem, the helper exits
+ * With --signals it also reads the blind-spot signals and prints SIGDEF / SIG / SIGINFO lines
+ * ([SignalPoller]); a failure there switches only the signals off, never the speed.
  * It exits by itself as soon as the app closes the ADB stream (stdout write fails).
  */
 object SpeedHelper {
@@ -28,17 +30,16 @@ object SpeedHelper {
 
     @JvmStatic
     fun main(args: Array<String>) {
-        val periodMs = args.getOrNull(0)?.toLongOrNull()?.coerceIn(50L, 5_000L) ?: 200L
-        val forcedFid = args.getOrNull(1)?.toIntOrNull()
+        val parsed = HelperArgs.parse(args)
         try {
-            loop(periodMs, forcedFid)
+            loop(parsed)
         } catch (t: Throwable) {
             emit("ERR ${t.javaClass.simpleName}: ${t.message}")
             exitProcess(1)
         }
     }
 
-    private fun loop(periodMs: Long, forcedFid: Int?) {
+    private fun loop(args: HelperArgs) {
         var conn = connect()
         if (conn == null) {
             emit("ERR autoservice not found (not a BYD head unit?)")
@@ -46,9 +47,11 @@ object SpeedHelper {
         }
         val device = reflectedDeviceId() ?: SpeedDecode.DEVICE_SPEED
         if (device != SpeedDecode.DEVICE_SPEED) emit("INFO speed device id $device")
-        var fid: Int? = forcedFid?.also { emit("FID $it forced") }
+        var fid: Int? = args.forcedFid?.also { emit("FID $it forced") }
+        var signals: SignalPoller? = if (args.signals) startSignals() else null
         var nextProbeAt = 0L
         var noData = 0
+        var tick = 0L
         while (true) {
             if (fid == null && System.currentTimeMillis() >= nextProbeAt) {
                 fid = resolveFid(conn!!, device)
@@ -69,13 +72,32 @@ object SpeedHelper {
                     emit("NODATA ${reading.why}")
                 }
             }
-            if (reading?.dead == true) {
+            var dead = reading?.dead == true
+            val poller = signals
+            if (poller != null && !dead) {
+                try {
+                    val c = conn!!
+                    if (poller.poll(tick) { tx, dev, id -> readRaw(c, tx, dev, id) }) dead = true
+                } catch (t: Throwable) {
+                    emit("SIGINFO чтение остановлено: ${t.javaClass.simpleName}: ${t.message}")
+                    signals = null
+                }
+            }
+            if (dead) {
                 // autoservice restarted: fetch the binder again
                 Thread.sleep(500)
                 connect()?.let { conn = it }
             }
-            Thread.sleep(if (noData >= SLOW_AFTER_NODATA) maxOf(periodMs, SLOW_PERIOD_MS) else periodMs)
+            tick++
+            Thread.sleep(if (noData >= SLOW_AFTER_NODATA) maxOf(args.periodMs, SLOW_PERIOD_MS) else args.periodMs)
         }
+    }
+
+    private fun startSignals(): SignalPoller? = try {
+        SignalPoller(::emit)
+    } catch (t: Throwable) {
+        emit("SIGINFO не запустилось: ${t.javaClass.simpleName}: ${t.message}")
+        null
     }
 
     /**
@@ -123,7 +145,7 @@ object SpeedHelper {
         }
     }.getOrNull()
 
-    private fun staticInt(cls: Class<*>, name: String): Int? = runCatching {
+    internal fun staticInt(cls: Class<*>, name: String): Int? = runCatching {
         val field = cls.getDeclaredField(name)
         if (!Modifier.isStatic(field.modifiers) || field.type != Int::class.javaPrimitiveType) return null
         field.isAccessible = true
@@ -131,24 +153,30 @@ object SpeedHelper {
     }.getOrNull()
 
     private fun read(conn: Conn, device: Int, fid: Int): Reading {
+        val raw = readRaw(conn, SpeedDecode.TX_GET_FLOAT, device, fid)
+        val bits = raw.bits ?: return Reading(null, raw.why, raw.dead)
+        val value = SpeedDecode.decode(bits) ?: return Reading(null, String.format("0x%08X", bits))
+        return Reading(value, "")
+    }
+
+    /** One `autoservice` read with transaction [tx]: the raw 32-bit reply word, or why there is none. */
+    private fun readRaw(conn: Conn, tx: Int, device: Int, fid: Int): RawReply {
         val data = Parcel.obtain()
         val reply = Parcel.obtain()
         return try {
             data.writeInterfaceToken(conn.descriptor)
             data.writeInt(device)
             data.writeInt(fid)
-            if (!conn.binder.transact(SpeedDecode.TX_GET_FLOAT, data, reply, 0)) return Reading(null, "transact-false")
-            // readInt() past the end returns 0, which would look like "0 km/h": check the size first.
-            if (reply.dataAvail() < 8) return Reading(null, "short-reply")
+            if (!conn.binder.transact(tx, data, reply, 0)) return RawReply(null, "transact-false")
+            // readInt() past the end returns 0, which would look like a real 0: check the size first.
+            if (reply.dataAvail() < 8) return RawReply(null, "short-reply")
             val status = reply.readInt() // AIDL exception header: 0 = no exception
-            if (status != 0) return Reading(null, "status=$status")
-            val bits = reply.readInt()
-            val value = SpeedDecode.decode(bits) ?: return Reading(null, String.format("0x%08X", bits))
-            Reading(value, "")
+            if (status != 0) return RawReply(null, "status=$status")
+            RawReply(reply.readInt(), "")
         } catch (e: RemoteException) {
-            Reading(null, "remote", dead = true) // includes DeadObjectException
+            RawReply(null, "remote", dead = true) // includes DeadObjectException
         } catch (e: Exception) {
-            Reading(null, e.javaClass.simpleName)
+            RawReply(null, e.javaClass.simpleName)
         } finally {
             data.recycle()
             reply.recycle()

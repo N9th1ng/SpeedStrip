@@ -22,8 +22,10 @@ import android.widget.Spinner
 import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
+import app.speedstrip.car.BlindSpotSignals
 import app.speedstrip.car.CarAdb
 import app.speedstrip.car.CarControl
+import app.speedstrip.car.SignalLog
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import kotlin.math.roundToInt
@@ -65,6 +67,9 @@ class MainActivity : Activity() {
     private lateinit var seekWidth: SeekBar
     private lateinit var switchCalibration: Switch
     private lateinit var switchAutoProjection: Switch
+    private lateinit var switchBlindSpotDiag: Switch
+    private lateinit var textBlindSpot: TextView
+    private lateinit var textBlindSpotChanges: TextView
     private lateinit var textEvents: TextView
 
     private var displayChoices: List<String?> = emptyList() // spinner position -> display name (null = auto)
@@ -85,6 +90,7 @@ class MainActivity : Activity() {
         setupCar()
         setupOutput()
         setupDisplays()
+        setupBlindSpot()
     }
 
     override fun onResume() {
@@ -148,6 +154,9 @@ class MainActivity : Activity() {
         seekWidth = findViewById(R.id.seekWidth)
         switchCalibration = findViewById(R.id.switchCalibration)
         switchAutoProjection = findViewById(R.id.switchAutoProjection)
+        switchBlindSpotDiag = findViewById(R.id.switchBlindSpotDiag)
+        textBlindSpot = findViewById(R.id.textBlindSpot)
+        textBlindSpotChanges = findViewById(R.id.textBlindSpotChanges)
         textEvents = findViewById(R.id.textEvents)
     }
 
@@ -553,6 +562,41 @@ class MainActivity : Activity() {
         textDisplays.text = text.toString().trim()
     }
 
+    // ---- blind spots (diagnostic) ----
+
+    private fun setupBlindSpot() {
+        switchBlindSpotDiag.isChecked = prefs.blindSpotDiag
+        switchBlindSpotDiag.setOnCheckedChangeListener { _, checked ->
+            prefs.blindSpotDiag = checked
+            renderStatus()
+        }
+        findViewById<Button>(R.id.buttonBlindSpotClear).setOnClickListener {
+            AlertDialog.Builder(this)
+                .setTitle("Очистить записи датчиков?")
+                .setMessage("Текущие значения останутся, история изменений удалится.")
+                .setPositiveButton("Очистить") { _, _ ->
+                    SignalLog.clear(this)
+                    renderStatus()
+                }
+                .setNegativeButton("Отмена", null)
+                .show()
+        }
+    }
+
+    private fun renderBlindSpot() {
+        val stats = SignalLog.stats(this)
+        val summary = stats.summary(BlindSpotSignals::meaning)
+        textBlindSpot.text = when {
+            !prefs.blindSpotDiag && summary.isBlank() -> "Выключено."
+            !prefs.blindSpotDiag -> "Выключено. Последние данные:\n$summary"
+            summary.isBlank() ->
+                "Пока нет данных. Нужен ADB машины и источник скорости «Авто» или «Только автомобиль»."
+            else -> summary
+        }
+        textBlindSpotChanges.text = stats.recentText(RECENT_CHANGES, BlindSpotSignals::meaning)
+            .ifBlank { "изменений пока не было" }
+    }
+
     // ---- live status ----
 
     private fun renderStatus() {
@@ -593,6 +637,7 @@ class MainActivity : Activity() {
         if (LiveState.adbSystem.isNotBlank()) car.append("\nСистема: ").append(LiveState.adbSystem)
         textAdb.text = car.toString()
 
+        renderBlindSpot()
         textEvents.text = EventLog.read(this).ifBlank { "пока пусто" }
     }
 
@@ -600,5 +645,6 @@ class MainActivity : Activity() {
 
     companion object {
         private const val REQUEST_LOCATION = 1
+        private const val RECENT_CHANGES = 60
     }
 }

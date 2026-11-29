@@ -398,6 +398,53 @@
             android:textIsSelectable="true"
             android:textSize="12sp" />
 
+        <!-- Blind spots (diagnostic) -->
+        <TextView style="@style/SectionTitle" android:text="Слепые зоны: диагностика" />
+
+        <Switch
+            android:id="@+id/switchBlindSpotDiag"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Читать датчики слепых зон вместе со скоростью из машины"
+            android:textSize="16sp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Как проверить: нажмите «Очистить». Пусть машина проедет в вашей слепой зоне слева, потом справа: сначала без поворотника, потом с поворотником в её сторону. Затем сфотографируйте этот блок. Записи сохраняются, даже если выключить машину. LCA и «Тревога» относятся к машине в слепой зоне, RCTA к машине поперёк сзади при выезде задним ходом, DOW к предупреждению при открывании двери."
+            android:textSize="13sp" />
+
+        <Button
+            android:id="@+id/buttonBlindSpotClear"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Очистить" />
+
+        <TextView
+            android:id="@+id/textBlindSpot"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:fontFamily="monospace"
+            android:textIsSelectable="true"
+            android:textSize="12sp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="Изменения (новые сверху)"
+            android:textSize="13sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/textBlindSpotChanges"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:fontFamily="monospace"
+            android:textIsSelectable="true"
+            android:textSize="12sp" />
+
         <!-- Event log -->
         <TextView style="@style/SectionTitle" android:text="Журнал (новые сверху)" />
 
