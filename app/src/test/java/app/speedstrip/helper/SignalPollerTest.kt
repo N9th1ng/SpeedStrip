@@ -37,6 +37,20 @@ class SignalPollerTest {
         assertEquals(listOf("SIG LCA_L 2"), out)
     }
 
+    @Test fun bsdModeReadsOnlyTheTwoLcaSignals() {
+        val poller = SignalPoller(SignalPoller.BSD_KEYS) { out += it }
+        assertEquals(
+            listOf("SIGDEF LCA_L 1038 1098907664 fallback", "SIGDEF LCA_R 1038 1098907666 fallback"),
+            out.filter { it.startsWith("SIGDEF ") },
+        )
+        val fids = mutableListOf<Int>()
+        poller.poll(5) { _, _, fid ->
+            fids += fid
+            RawReply(0, "")
+        }
+        assertEquals(listOf(1098907664, 1098907666), fids)
+    }
+
     @Test fun deadServiceStopsThePoll() {
         val poller = SignalPoller { out += it }
         var reads = 0

@@ -14,9 +14,13 @@ internal class RawReply(val bits: Int?, val why: String, val dead: Boolean = fal
  *   "SIG <key> ?<why>"                    the read failed (status=N, short-reply, ...)
  *   "SIGINFO <text>"                      diagnostics
  * The core signals are read on every tick; the extra ADAS fields found by name every [EXTRA_EVERY]
- * ticks; a signal that keeps failing only every [SLOW_EVERY] ticks.
+ * ticks; a signal that keeps failing only every [SLOW_EVERY] ticks. With [only] just those core
+ * signals are read (no extras), e.g. [BSD_KEYS] for the cluster edges.
  */
-internal class SignalPoller(private val emit: (String) -> Unit) {
+internal class SignalPoller(
+    private val only: Set<String>? = null,
+    private val emit: (String) -> Unit,
+) {
     private class Sig(val key: String, val device: Int, val fid: Int, val core: Boolean) {
         var last: String? = null
         var failures = 0
@@ -33,6 +37,7 @@ internal class SignalPoller(private val emit: (String) -> Unit) {
         fun device(name: String, fallback: Int) = constants?.let { SpeedHelper.staticInt(it, name) } ?: fallback
 
         for (d in BlindSpotSignals.CORE) {
+            if (only != null && d.key !in only) continue
             val fromFirmware = nested[d.cls]?.let { SpeedHelper.staticInt(it, d.field) }
             add(
                 d.key, device(d.deviceConst, d.fallbackDevice), fromFirmware ?: d.fallbackFid,
@@ -40,7 +45,9 @@ internal class SignalPoller(private val emit: (String) -> Unit) {
             )
         }
         val adas = nested[BlindSpotSignals.ADAS_CLASS]
-        if (adas == null) {
+        if (only != null) {
+            // Just the requested signals: no extras, nothing to report.
+        } else if (adas == null) {
             emit("SIGINFO в прошивке нет BYDAutoFeatureIds.Adas: читаются номера с других машин")
         } else {
             val adasDevice = device(BlindSpotSignals.ADAS_DEVICE_CONST, BlindSpotSignals.ADAS_DEVICE)
@@ -82,6 +89,9 @@ internal class SignalPoller(private val emit: (String) -> Unit) {
     }
 
     companion object {
+        /** The two blind-spot levels the cluster edges need. */
+        val BSD_KEYS = setOf("LCA_L", "LCA_R")
+
         const val EXTRA_EVERY = 5L
         const val FAILURES_BEFORE_SLOW = 25
         const val SLOW_EVERY = 25L

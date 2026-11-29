@@ -48,7 +48,11 @@ object SpeedHelper {
         val device = reflectedDeviceId() ?: SpeedDecode.DEVICE_SPEED
         if (device != SpeedDecode.DEVICE_SPEED) emit("INFO speed device id $device")
         var fid: Int? = args.forcedFid?.also { emit("FID $it forced") }
-        var signals: SignalPoller? = if (args.signals) startSignals() else null
+        var signals: SignalPoller? = when (args.signals) {
+            HelperSignals.NONE -> null
+            HelperSignals.BSD -> startSignals(SignalPoller.BSD_KEYS)
+            HelperSignals.ALL -> startSignals(null)
+        }
         var nextProbeAt = 0L
         var noData = 0
         var tick = 0L
@@ -93,8 +97,8 @@ object SpeedHelper {
         }
     }
 
-    private fun startSignals(): SignalPoller? = try {
-        SignalPoller(::emit)
+    private fun startSignals(only: Set<String>?): SignalPoller? = try {
+        SignalPoller(only, ::emit)
     } catch (t: Throwable) {
         emit("SIGINFO не запустилось: ${t.javaClass.simpleName}: ${t.message}")
         null
