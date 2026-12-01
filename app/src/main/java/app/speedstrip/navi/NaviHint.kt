@@ -31,6 +31,8 @@ data class NaviHint(
     val source: String,
     val remainingTime: String? = null,
     val lastArrow: Bitmap? = null,
+    /** Which way the maneuver arrow points, read off its picture (see [ArrowSide]). */
+    val side: Side = Side.UNKNOWN,
 )
 
 /**
@@ -75,6 +77,7 @@ object NaviHints {
         LiveState.naviHint = NaviHint(
             icon, text.alert, text.distance, text.street, text.arrival, sbn.packageName,
             remainingTime = text.remainingTime, lastArrow = kept,
+            side = if (!text.alert && icon != null) sideOf(icon) else Side.UNKNOWN,
         )
         LiveState.changed()
     }
@@ -91,6 +94,14 @@ object NaviHints {
             LiveState.changed()
         }
     }
+
+    private fun sideOf(icon: Bitmap): Side = runCatching {
+        val w = icon.width
+        val h = icon.height
+        val px = IntArray(w * h)
+        icon.getPixels(px, 0, w, 0, 0, w, h)
+        ArrowSide.of(BooleanArray(px.size) { px[it] ushr 24 > 127 }, w, h)
+    }.getOrDefault(Side.UNKNOWN)
 
     private fun idOf(sbn: StatusBarNotification) = sbn.packageName + "|" + NaviCapture.keyOf(sbn)
 

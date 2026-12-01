@@ -551,7 +551,8 @@ class OverlayService : Service() {
         }
         val engine = mapEngine ?: MapEngine(this, prefs).also { e ->
             mapEngine = e
-            e.onRoads = { roads -> mapWindow?.setRoads(roads) }
+            e.onScene = { scene -> mapWindow?.setScene(scene) }
+            e.onLand = { land -> mapWindow?.setLand(land) }
             e.start()
         }
         val spec = MapWindow.specFor(display, prefs, NightMode.isNight(resources.configuration))
@@ -560,12 +561,18 @@ class OverlayService : Service() {
             current?.remove()
             mapWindow = null
             try {
-                mapWindow = MapWindow.attach(this, display, spec, engine.tracker).also { it.setRoads(engine.roads) }
+                mapWindow = MapWindow.attach(this, display, spec, engine.tracker).also {
+                    it.setScene(engine.scene)
+                    it.setLand(engine.land)
+                }
             } catch (e: Exception) {
                 Log.w(TAG, "map window attach failed", e)
                 EventLog.add(this, "мини-карта: не удалось вывести на #${display.displayId}: ${e.message}")
             }
         }
+        // The fills are painted at the window's closest zoom; the look decides how far data is needed.
+        engine.landScale = spec.rect.width / 2f / spec.look.rangeM
+        engine.refresh(spec.look)
         applyMap()
     }
 
@@ -733,7 +740,12 @@ class OverlayService : Service() {
                 updateOutput()
             }
             Prefs.KEY_MAP_X, Prefs.KEY_MAP_Y, Prefs.KEY_MAP_SIZE, Prefs.KEY_MAP_RANGE,
-            Prefs.KEY_MAP_BRIGHTNESS_DAY, Prefs.KEY_MAP_BRIGHTNESS_NIGHT -> updateOutput()
+            Prefs.KEY_MAP_BRIGHTNESS_DAY, Prefs.KEY_MAP_BRIGHTNESS_NIGHT,
+            Prefs.KEY_MAP_ROUTE, Prefs.KEY_MAP_STREET_NAME, Prefs.KEY_MAP_ONEWAY,
+            Prefs.KEY_MAP_LAND, Prefs.KEY_MAP_BUILDINGS, Prefs.KEY_MAP_YARDS,
+            Prefs.KEY_MAP_TILT, Prefs.KEY_MAP_CIRCLE, Prefs.KEY_MAP_NORTH_UP,
+            Prefs.KEY_MAP_ROAD_COLOR, Prefs.KEY_MAP_ROUTE_COLOR, Prefs.KEY_MAP_THICKNESS,
+            Prefs.KEY_MAP_AUTO_ZOOM -> updateOutput()
             Prefs.KEY_MAP_HIDE_TYRES -> applyMap()
             Prefs.KEY_BSD_SLANT, Prefs.KEY_BSD_QUIET_WIDTH, Prefs.KEY_BSD_ALARM_WIDTH,
             Prefs.KEY_BSD_BRIGHTNESS_DAY, Prefs.KEY_BSD_BRIGHTNESS_NIGHT,

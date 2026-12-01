@@ -79,6 +79,9 @@ object LiveState {
     /** What the map is doing, for the settings screen. */
     @Volatile var mapStatus: String = "—"
 
+    /** Whether the map window is drawn by the graphics processor (null until its first frame). */
+    @Volatile var mapAccelerated: Boolean? = null
+
     // Navigator card (times are SystemClock.elapsedRealtime())
     /** Yandex Navigator's current hint, from its guidance notification; null = no route. */
     @Volatile var naviHint: NaviHint? = null

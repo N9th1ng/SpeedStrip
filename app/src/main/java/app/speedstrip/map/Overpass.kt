@@ -37,9 +37,28 @@ object Overpass {
             Layer.ROADS -> head + "way[highway~\"^($MAJOR|$MIDDLE|$MINOR)(_link)?$\"]$b;out count;" +
                 "convert w ::id=id(),::geom=geom(),h=t[\"highway\"],n=t[\"name\"],o=t[\"oneway\"]," +
                 "j=t[\"junction\"],r=t[\"ref\"];out geom;"
-            else -> throw IllegalArgumentException("no query for $layer")
+            Layer.YARDS -> head + "way[highway=service][service!~\"^(parking_aisle|driveway)$\"]$b;" + WAYS_OUT
+            Layer.BUILDINGS -> head + "way[building]$b;" + WAYS_OUT
+            // Five sections, each closed by its count: green ways, green relations, water ways,
+            // water relations, river lines. Relations need "skel" to list their member ways.
+            Layer.LAND -> head +
+                "(way[$GREEN_A]$b;way[$GREEN_B]$b;way[$GREEN_C]$b;);" + WAYS_OUT +
+                "(rel[$GREEN_A]$b;rel[$GREEN_B]$b;rel[$GREEN_C]$b;);" + RELS_OUT +
+                "(way[natural=water]$b;way[waterway=riverbank]$b;);" + WAYS_OUT +
+                "(rel[natural=water]$b;rel[waterway=riverbank]$b;);" + RELS_OUT +
+                "way[waterway~\"^(river|canal|stream)$\"]$b;" + WAYS_OUT
         }
     }
+
+    private const val WAYS_OUT = "out ids geom;out count;"
+    private const val RELS_OUT = "out skel geom;out count;"
+    private const val GREEN_A = "leisure~\"^(park|garden|nature_reserve)$\""
+    private const val GREEN_B = "landuse~\"^(forest|cemetery)$\""
+    private const val GREEN_C = "natural~\"^(wood|scrub)$\""
+
+    /** Areas smaller than this are not worth a file entry: buildings, and scraps left by cutting. */
+    const val MIN_BUILDING_M2 = 30.0
+    const val MIN_LAND_M2 = 50.0
 
     sealed interface Result {
         class Ok(val data: TileData) : Result
@@ -59,7 +78,17 @@ object Overpass {
         return try {
             when (layer) {
                 Layer.ROADS -> roads(elements, tile, nowMs)
-                else -> Result.Rejected("слой $layer не читается")
+                Layer.YARDS -> shapes(elements, 1, tile) { s, box ->
+                    ShapeTile(tile, nowMs, layer, emptyArray(), segments(s[0], box))
+                }
+                Layer.BUILDINGS -> shapes(elements, 1, tile) { s, box ->
+                    ShapeTile(tile, nowMs, layer, arrayOf(buildings(s[0], box)), IntArray(0))
+                }
+                Layer.LAND -> shapes(elements, 5, tile) { s, box ->
+                    val green = areas(s[0], box) + relationAreas(s[1], box)
+                    val water = areas(s[2], box) + relationAreas(s[3], box)
+                    ShapeTile(tile, nowMs, layer, arrayOf(green.toTypedArray(), water.toTypedArray()), segments(s[4], box))
+                }
             }
         } catch (e: Exception) {
             Result.Rejected("ответ не разобран: ${e.message.orEmpty().take(60)}")
@@ -124,6 +153,96 @@ object Overpass {
         if (declared != seen) return Result.Rejected("ответ неполный ($seen дорог из $declared)")
         return Result.Ok(RoadTile(tile, nowMs, names.keys.toTypedArray(), ways.toTypedArray()))
     }
+
+    /**
+     * Splits a reply of plain ways and relations into its [count] sections (each ends with a count
+     * element that must match what came before it) and builds the tile out of them.
+     */
+    private fun shapes(elements: JSONArray, count: Int, tile: Tile, build: (List<List<JSONObject>>, Bbox) -> ShapeTile): Result {
+        val sections = ArrayList<List<JSONObject>>()
+        var current = ArrayList<JSONObject>()
+        for (i in 0 until elements.length()) {
+            val e = elements.optJSONObject(i) ?: continue
+            if (e.optString("type") == "count") {
+                val declared = e.optJSONObject("tags")?.optString("total")?.toIntOrNull()
+                if (declared != current.size) return Result.Rejected("ответ неполный (${current.size} из $declared)")
+                sections += current
+                current = ArrayList()
+            } else {
+                current += e
+            }
+        }
+        if (sections.size != count || current.isNotEmpty()) {
+            return Result.Rejected("ответ оборван (частей ${sections.size} из $count)")
+        }
+        return Result.Ok(build(sections, GeoMath.bbox(tile)))
+    }
+
+    /** The points of a way or of a relation's member: lat, lon pairs. */
+    private fun geometry(e: JSONObject): DoubleArray {
+        val g = e.optJSONArray("geometry") ?: return DoubleArray(0)
+        val pts = DoubleArray(g.length() * 2)
+        var n = 0
+        for (k in 0 until g.length()) {
+            val p = g.optJSONObject(k) ?: continue // a point outside the asked area comes as null
+            pts[n++] = p.getDouble("lat")
+            pts[n++] = p.getDouble("lon")
+        }
+        return pts.copyOf(n)
+    }
+
+    private fun ints(pts: DoubleArray): IntArray = IntArray(pts.size) { e7(pts[it]) }
+
+    /** Lines (yards, rivers) as draw segments inside the tile. */
+    private fun segments(ways: List<JSONObject>, box: Bbox): IntArray {
+        val out = ArrayList<Int>()
+        for (w in ways) {
+            for (piece in cut(GeoMath.thin(geometry(w), THIN_M), box)) {
+                for (i in 0 until piece.size / 2 - 1) for (k in 0 until 4) out += piece[2 * i + k]
+            }
+        }
+        return out.toIntArray()
+    }
+
+    /** One outline cut to the tile, running counter-clockwise ([outer]) or clockwise (a hole), or null. */
+    private fun landRing(ring: DoubleArray, box: Bbox, outer: Boolean): IntArray? {
+        val cut = Polygons.clip(ring, box) ?: return null
+        if (Math.abs(Polygons.area(cut)) < MIN_LAND_M2) return null
+        // Thinning needs the closing point to keep the ring's last corner.
+        val thin = Polygons.open(GeoMath.thin(cut + doubleArrayOf(cut[0], cut[1]), THIN_M))
+        return if (thin.size >= 6) ints(Polygons.oriented(thin, ccw = outer)) else null
+    }
+
+    private fun areas(ways: List<JSONObject>, box: Bbox): List<IntArray> = ways.mapNotNull { w ->
+        val g = geometry(w)
+        if (Polygons.isClosed(g)) landRing(Polygons.open(g), box, outer = true) else null
+    }
+
+    private fun relationAreas(relations: List<JSONObject>, box: Bbox): List<IntArray> {
+        val out = ArrayList<IntArray>()
+        for (r in relations) {
+            val members = r.optJSONArray("members") ?: continue
+            val outer = ArrayList<DoubleArray>()
+            val inner = ArrayList<DoubleArray>()
+            for (i in 0 until members.length()) {
+                val m = members.optJSONObject(i) ?: continue
+                if (m.optString("type") != "way") continue
+                (if (m.optString("role") == "inner") inner else outer) += geometry(m)
+            }
+            Polygons.stitch(outer).mapNotNullTo(out) { landRing(it, box, outer = true) }
+            Polygons.stitch(inner).mapNotNullTo(out) { landRing(it, box, outer = false) }
+        }
+        return out
+    }
+
+    /** Building outlines: each belongs to the tile that holds its first point, so none is stored twice. */
+    private fun buildings(ways: List<JSONObject>, box: Bbox): Array<IntArray> = ways.mapNotNull { w ->
+        val g = geometry(w)
+        if (!Polygons.isClosed(g) || !box.contains(g[0], g[1])) return@mapNotNull null
+        if (Math.abs(Polygons.area(Polygons.open(g))) < MIN_BUILDING_M2) return@mapNotNull null
+        val ring = Polygons.open(GeoMath.thin(g, THIN_M))
+        if (ring.size >= 6) ints(Polygons.oriented(ring, ccw = true)) else null
+    }.toTypedArray()
 
     private fun reversed(pts: DoubleArray): DoubleArray {
         val n = pts.size / 2

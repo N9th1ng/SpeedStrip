@@ -67,4 +67,16 @@ class GeoMathTest {
         assertEquals(-50.0, (la - lat) * GeoMath.METERS_PER_DEG_LAT, 1e-6)
         assertEquals(100.0, (lo - lon) * GeoMath.metersPerDegLon(lat), 1e-6)
     }
+
+    @Test fun tilesOfAnAreaNearestFirst() {
+        val centre = GeoMath.tileOf(55.7539, 37.6208)
+        val area = GeoMath.tilesWithin(55.7539, 37.6208, 20_000.0)
+        assertEquals(centre, area.first())
+        assertTrue("${area.size} tiles", area.size in 170..230)
+        assertEquals(area.size, area.toSet().size)
+        // A corner tile of the square around the circle is further than 20 km: not wanted.
+        assertTrue(Tile(centre.x - 7, centre.y - 7) !in area)
+        assertTrue(Tile(centre.x - 7, centre.y) in area)
+        assertEquals(listOf(centre), GeoMath.tilesWithin(55.7539, 37.6208, 10.0))
+    }
 }

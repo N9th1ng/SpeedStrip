@@ -216,6 +216,79 @@ class Prefs(context: Context) {
         get() = sp.getBoolean(KEY_MAP_HIDE_TYRES, true)
         set(v) = sp.edit().putBoolean(KEY_MAP_HIDE_TYRES, v).apply()
 
+    /** Highlight the road up to Navigator's next maneuver (needs the navigator hints). */
+    var mapRoute: Boolean
+        get() = sp.getBoolean(KEY_MAP_ROUTE, true)
+        set(v) = sp.edit().putBoolean(KEY_MAP_ROUTE, v).apply()
+
+    /** The name of the street the car is on, under the map. */
+    var mapStreetName: Boolean
+        get() = sp.getBoolean(KEY_MAP_STREET_NAME, true)
+        set(v) = sp.edit().putBoolean(KEY_MAP_STREET_NAME, v).apply()
+
+    /** Small arrows along one-way streets. */
+    var mapOneWay: Boolean
+        get() = sp.getBoolean(KEY_MAP_ONEWAY, true)
+        set(v) = sp.edit().putBoolean(KEY_MAP_ONEWAY, v).apply()
+
+    /** Water and parks. */
+    var mapLand: Boolean
+        get() = sp.getBoolean(KEY_MAP_LAND, true)
+        set(v) = sp.edit().putBoolean(KEY_MAP_LAND, v).apply()
+
+    /** Building outlines: a heavy layer in a dense town, off by default. */
+    var mapBuildings: Boolean
+        get() = sp.getBoolean(KEY_MAP_BUILDINGS, false)
+        set(v) = sp.edit().putBoolean(KEY_MAP_BUILDINGS, v).apply()
+
+    /** Service roads in yards: heavy as well, off by default. */
+    var mapYards: Boolean
+        get() = sp.getBoolean(KEY_MAP_YARDS, false)
+        set(v) = sp.edit().putBoolean(KEY_MAP_YARDS, v).apply()
+
+    /** The map leaned back, 0..[MapGeometry.MAX_TILT] degrees; 0 = seen from straight above. */
+    var mapTilt: Int
+        get() = sp.getInt(KEY_MAP_TILT, 0)
+        set(v) = sp.edit().putInt(KEY_MAP_TILT, v).apply()
+
+    /** A round map with a rim instead of one that fades out towards its edge. */
+    var mapCircle: Boolean
+        get() = sp.getBoolean(KEY_MAP_CIRCLE, false)
+        set(v) = sp.edit().putBoolean(KEY_MAP_CIRCLE, v).apply()
+
+    /** North stays up and the arrow turns, instead of the map turning under the arrow. */
+    var mapNorthUp: Boolean
+        get() = sp.getBoolean(KEY_MAP_NORTH_UP, false)
+        set(v) = sp.edit().putBoolean(KEY_MAP_NORTH_UP, v).apply()
+
+    /** Indices into [app.speedstrip.map.MapPalette]. */
+    var mapRoadColor: Int
+        get() = sp.getInt(KEY_MAP_ROAD_COLOR, 0)
+        set(v) = sp.edit().putInt(KEY_MAP_ROAD_COLOR, v).apply()
+
+    var mapRouteColor: Int
+        get() = sp.getInt(KEY_MAP_ROUTE_COLOR, 0)
+        set(v) = sp.edit().putInt(KEY_MAP_ROUTE_COLOR, v).apply()
+
+    /** Line width in % of the usual one. */
+    var mapThickness: Int
+        get() = sp.getInt(KEY_MAP_THICKNESS, 100)
+        set(v) = sp.edit().putInt(KEY_MAP_THICKNESS, v).apply()
+
+    /** Show more ground the faster the car goes. */
+    var mapAutoZoom: Boolean
+        get() = sp.getBoolean(KEY_MAP_AUTO_ZOOM, true)
+        set(v) = sp.edit().putBoolean(KEY_MAP_AUTO_ZOOM, v).apply()
+
+    /** The area being downloaded in advance: "lat,lon,radiusKm", or "" when there is none. */
+    var mapArea: String
+        get() = sp.getString(KEY_MAP_AREA, "").orEmpty()
+        set(v) = sp.edit().putString(KEY_MAP_AREA, v).apply()
+
+    var mapAreaRadiusKm: Int
+        get() = sp.getInt(KEY_MAP_AREA_RADIUS, 10)
+        set(v) = sp.edit().putInt(KEY_MAP_AREA_RADIUS, v).apply()
+
     /** Diagnostic: read the car's navigation-mode values even while the map is off. */
     var tyreDiag: Boolean
         get() = sp.getBoolean(KEY_TYRE_DIAG, false)
@@ -337,6 +410,21 @@ class Prefs(context: Context) {
         const val KEY_MAP_BRIGHTNESS_DAY = "map_brightness_day"
         const val KEY_MAP_BRIGHTNESS_NIGHT = "map_brightness_night"
         const val KEY_MAP_HIDE_TYRES = "map_hide_tyres"
+        const val KEY_MAP_ROUTE = "map_route"
+        const val KEY_MAP_STREET_NAME = "map_street_name"
+        const val KEY_MAP_ONEWAY = "map_oneway"
+        const val KEY_MAP_LAND = "map_land"
+        const val KEY_MAP_BUILDINGS = "map_buildings"
+        const val KEY_MAP_YARDS = "map_yards"
+        const val KEY_MAP_TILT = "map_tilt"
+        const val KEY_MAP_CIRCLE = "map_circle"
+        const val KEY_MAP_NORTH_UP = "map_north_up"
+        const val KEY_MAP_ROAD_COLOR = "map_road_color"
+        const val KEY_MAP_ROUTE_COLOR = "map_route_color"
+        const val KEY_MAP_THICKNESS = "map_thickness"
+        const val KEY_MAP_AUTO_ZOOM = "map_auto_zoom"
+        const val KEY_MAP_AREA = "map_area"
+        const val KEY_MAP_AREA_RADIUS = "map_area_radius"
         const val KEY_TYRE_DIAG = "tyre_diag"
         const val KEY_TYRE_ALLOW_FALLBACK = "tyre_allow_fallback"
         const val KEY_TYRE_EXTRA = "tyre_extra_"

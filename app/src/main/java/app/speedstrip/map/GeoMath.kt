@@ -62,6 +62,23 @@ object GeoMath {
     }
 
     /**
+     * The tiles that reach into the circle of [radiusM] around the point, nearest first: an area to
+     * download in advance.
+     */
+    fun tilesWithin(lat: Double, lon: Double, radiusM: Double): List<Tile> {
+        val kx = metersPerDegLon(lat)
+        fun gap(t: Tile): Double {
+            // From the point to the nearest point of the tile's box.
+            val b = bbox(t)
+            val dLat = (lat.coerceIn(b.south, b.north) - lat) * METERS_PER_DEG_LAT
+            val dLon = (lon.coerceIn(b.west, b.east) - lon) * kx
+            return Math.hypot(dLat, dLon)
+        }
+        return tilesAround(lat, lon, radiusM).map { it to gap(it) }.filter { it.second <= radiusM }
+            .sortedBy { it.second }.map { it.first }
+    }
+
+    /**
      * The part of the segment inside [box] (Liang–Barsky), as lat0, lon0, lat1, lon1, or null when it
      * lies outside. A road that crosses a tile border is cut there, so two tiles never draw it twice.
      */
