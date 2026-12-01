@@ -80,6 +80,19 @@ foreach ($kmh in 40, 62, 70) {
 }
 Set-Speed 0
 
+Write-Host '4a. Mini-map: Moscow centre, driving east at 50 km/h (the roads download first: needs internet)'
+function Send-Map { Invoke-Adb shell am broadcast -a "$pkg.SIMULATE" -n "$pkg/.SimulationReceiver" @args | Out-Null }
+Send-Map --ez minimap true --ei speed 50 --es map_lat 55.7539 --es map_lon 37.6208 --ef map_bearing 90 --ei gear 4
+Start-Sleep -Seconds 40
+Save-Screen 'map-drive-east'
+Send-Map --ef map_bearing 180
+Start-Sleep -Seconds 4
+Save-Screen 'map-drive-south'
+Send-Map --ei gear 1 --ei speed 0
+Start-Sleep -Seconds 3
+Save-Screen 'map-park'
+Send-Map --ez minimap false --ei gear 4
+
 Write-Host '5. Strip windows on the phone:'
 $windows = Invoke-Adb shell dumpsys window windows | Select-String 'SpeedStrip|ClusterStripActivity'
 if ($windows) { $windows | Select-Object -First 6 | ForEach-Object { '   ' + $_.Line.Trim() } }
@@ -92,4 +105,6 @@ if ($crash) {
 
 Write-Host ''
 Write-Host 'Done. Look at test-output\*.png: the simulated display (floating window) must show'
-Write-Host 'a green / yellow / red strip at its top. Remove the simulated display: .\tools\phone-test.ps1 -Cleanup'
+Write-Host 'a green / yellow / red strip at its top; map-drive-*.png must show roads and an arrow on its left'
+Write-Host '(turned between east and south) and map-park.png no map.'
+Write-Host 'Remove the simulated display: .\tools\phone-test.ps1 -Cleanup'

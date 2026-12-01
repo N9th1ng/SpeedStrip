@@ -47,6 +47,20 @@ class SimulationReceiver : BroadcastReceiver() {
         if (extras.containsKey("strip_x")) prefs.stripXPercent = extras.getInt("strip_x")
         if (extras.containsKey("strip_width")) prefs.stripWidthPercent = extras.getInt("strip_width")
         if (extras.containsKey("calibration")) prefs.calibration = extras.getBoolean("calibration")
+        // Mini-map: --ez minimap true --es map_lat 55.7539 --es map_lon 37.6208 --ef map_bearing 90 --ei gear 4
+        // (position, course and gear act only with the SIMULATION source; gear: 1 P, 2 R, 3 N, 4 D),
+        // and its place: --ei map_x 16 --ei map_y 52 --ei map_size 50 --ei map_range 300
+        if (extras.containsKey("minimap")) prefs.miniMap = extras.getBoolean("minimap")
+        extras.getString("map_lat")?.toDoubleOrNull()?.let { prefs.simLat = it.coerceIn(-85.0, 85.0) }
+        extras.getString("map_lon")?.toDoubleOrNull()?.let { prefs.simLon = it.coerceIn(-180.0, 180.0) }
+        @Suppress("DEPRECATION")
+        ((extras.get("map_bearing") as? Number)?.toFloat() ?: extras.getString("map_bearing")?.toFloatOrNull())
+            ?.let { prefs.simBearing = it }
+        if (extras.containsKey("gear")) prefs.simGear = extras.getInt("gear", 4)
+        if (extras.containsKey("map_x")) prefs.mapXPercent = extras.getInt("map_x")
+        if (extras.containsKey("map_y")) prefs.mapYPercent = extras.getInt("map_y")
+        if (extras.containsKey("map_size")) prefs.mapSizePercent = extras.getInt("map_size")
+        if (extras.containsKey("map_range")) prefs.mapRangeM = extras.getInt("map_range")
         // Projection mode, same safety rules as the buttons: --es projection on|off
         extras.getString("projection")?.let { cmd ->
             val app = context.applicationContext

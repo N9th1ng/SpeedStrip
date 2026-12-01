@@ -3,22 +3,26 @@ package app.speedstrip.helper
 import android.os.IBinder
 import android.os.Parcel
 import android.os.RemoteException
+import app.speedstrip.car.BlindSpotSignals
+import app.speedstrip.car.GearTracker
 import app.speedstrip.car.SpeedDecode
+import app.speedstrip.car.TyreHide
 import java.lang.reflect.Modifier
 import kotlin.system.exitProcess
 
 /**
  * Runs on the head unit as the shell user. The app starts it over the car's own ADB:
  *   CLASSPATH=<base.apk> app_process /system/bin --nice-name=speedstrip_helper
- *       app.speedstrip.helper.SpeedHelper <periodMs> [fid] [--signals]
+ *       app.speedstrip.helper.SpeedHelper <periodMs> [fid] [--bsd|--signals] [--gear] [--navist]
  * and reads its stdout line by line:
  *   "FID <fid> <how>"     the speed feature id in use (how = forced | reflection | reflection-ambiguous | probe)
  *   "SPEED <km/h>"        one reading
  *   "NODATA <why>"        no value this time (raw hex word, status=N, short-reply, remote, nofid)
  *   "INFO <text>"         diagnostics
  *   "ERR <text>"          fatal problem, the helper exits
- * With --signals it also reads the blind-spot signals and prints SIGDEF / SIG / SIGINFO lines
- * ([SignalPoller]); a failure there switches only the signals off, never the speed.
+ * With --bsd or --signals it also reads the blind-spot signals, with --gear the gear selector and
+ * with --navist the navigation-mode values, and prints SIGDEF / SIG / SIGINFO lines ([SignalPoller]);
+ * a failure there switches only the signals off, never the speed.
  * It exits by itself as soon as the app closes the ADB stream (stdout write fails).
  */
 object SpeedHelper {
@@ -48,10 +52,12 @@ object SpeedHelper {
         val device = reflectedDeviceId() ?: SpeedDecode.DEVICE_SPEED
         if (device != SpeedDecode.DEVICE_SPEED) emit("INFO speed device id $device")
         var fid: Int? = args.forcedFid?.also { emit("FID $it forced") }
+        val gearKey = if (args.gear) setOf(GearTracker.KEY) else emptySet()
+        val more = if (args.naviStatus) TyreHide.DEFS else emptyList()
         var signals: SignalPoller? = when (args.signals) {
-            HelperSignals.NONE -> null
-            HelperSignals.BSD -> startSignals(SignalPoller.BSD_KEYS)
-            HelperSignals.ALL -> startSignals(null)
+            HelperSignals.NONE -> if (args.gear || args.naviStatus) startSignals(gearKey, more) else null
+            HelperSignals.BSD -> startSignals(SignalPoller.BSD_KEYS + gearKey, more)
+            HelperSignals.ALL -> startSignals(null, more) // every core signal, the gear included
         }
         var nextProbeAt = 0L
         var noData = 0
@@ -98,8 +104,8 @@ object SpeedHelper {
         }
     }
 
-    private fun startSignals(only: Set<String>?): SignalPoller? = try {
-        SignalPoller(only, ::emit)
+    private fun startSignals(only: Set<String>?, more: List<BlindSpotSignals.Def>): SignalPoller? = try {
+        SignalPoller(only, more, ::emit)
     } catch (t: Throwable) {
         emit("SIGINFO не запустилось: ${t.javaClass.simpleName}: ${t.message}")
         null

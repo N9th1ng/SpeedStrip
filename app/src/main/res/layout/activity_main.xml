@@ -586,6 +586,131 @@
             android:text="«Проверить» показывает пример карточки на приборке на 5 секунд: так удобно подобрать место и размер ползунками. Вторая кнопка нужна, только если доступ к уведомлениям не выдался сам."
             android:textSize="13sp" />
 
+        <!-- Mini-map on the cluster -->
+        <TextView style="@style/SectionTitle" android:text="Мини-карта на приборке" />
+
+        <Switch
+            android:id="@+id/switchMiniMap"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Показывать дороги вокруг машины вместо давления шин"
+            android:textSize="16sp" />
+
+        <Switch
+            android:id="@+id/switchMapHideTyres"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="Скрывать давление шин, пока карта видна"
+            android:textSize="16sp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Карта прозрачная: только линии дорог и стрелка машины посередине, направление движения всегда вверх. Видна, пока передача не «P»; на «P» возвращается давление шин. Дороги (OpenStreetMap) скачиваются через интернет участками примерно 3×3 км вокруг машины и остаются в памяти: по знакомым местам карта работает и без связи. На сервер уходят только координаты углов участка. Чтобы убрать шины, приложение через ADB сообщает машине, что идёт ведение по маршруту; в BYDMate вывод на HUD при этом поставьте на «способ 1» или выключите. Нужен способ вывода «Оверлей»."
+            android:textSize="13sp" />
+
+        <TextView
+            android:id="@+id/labelMapX"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp" />
+
+        <SeekBar
+            android:id="@+id/seekMapX"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <TextView
+            android:id="@+id/labelMapY"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp" />
+
+        <SeekBar
+            android:id="@+id/seekMapY"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <TextView
+            android:id="@+id/labelMapSize"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp" />
+
+        <SeekBar
+            android:id="@+id/seekMapSize"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <TextView
+            android:id="@+id/labelMapRange"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp" />
+
+        <SeekBar
+            android:id="@+id/seekMapRange"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <TextView
+            android:id="@+id/labelMapBrightDay"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp" />
+
+        <SeekBar
+            android:id="@+id/seekMapBrightDay"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <TextView
+            android:id="@+id/labelMapBrightNight"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp" />
+
+        <SeekBar
+            android:id="@+id/seekMapBrightNight"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/buttonMapPreview"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Проверить: показать на 20 секунд" />
+
+            <Button
+                android:id="@+id/buttonMapClear"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Очистить сохранённые дороги" />
+        </LinearLayout>
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="«Проверить» показывает карту на 20 секунд даже на «P» и на это время убирает шины: так удобно подобрать место и размер ползунками на стоянке."
+            android:textSize="13sp" />
+
+        <TextView
+            android:id="@+id/textMap"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:fontFamily="monospace"
+            android:textIsSelectable="true"
+            android:textSize="12sp" />
+
         <!-- Blind spots (diagnostic) -->
         <TextView style="@style/SectionTitle" android:text="Слепые зоны: диагностика" />
 
@@ -629,6 +754,90 @@
             android:id="@+id/textBlindSpotChanges"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:fontFamily="monospace"
+            android:textIsSelectable="true"
+            android:textSize="12sp" />
+
+        <!-- Tyre panel / navigation mode (diagnostic) -->
+        <TextView style="@style/SectionTitle" android:text="Давление шин на приборке: диагностика" />
+
+        <Switch
+            android:id="@+id/switchTyreDiag"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Читать режим навигации машины, даже когда карта выключена"
+            android:textSize="16sp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Как проверить на стоянке: 1) включите переключатель выше и дождитесь значений внизу блока; 2) нажмите «Открыть разово» и посмотрите на приборку: пропало ли давление шин, и через сколько секунд оно вернулось само (значение «статус навигации» внизу обновляется); 3) нажмите «Держать 30 секунд»: шины не должны возвращаться всё это время; 4) «Закрыть» возвращает шины сразу. Если шины не пропадают, включайте дополнительные флаги по одному и повторяйте шаг 3. Потом сфотографируйте этот блок."
+            android:textSize="13sp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/buttonTyreOpen"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Открыть разово" />
+
+            <Button
+                android:id="@+id/buttonTyreHold"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Держать 30 секунд" />
+
+            <Button
+                android:id="@+id/buttonTyreClose"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Закрыть" />
+        </LinearLayout>
+
+        <Switch
+            android:id="@+id/switchTyreScreen"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="Доп. флаг: раскладка экрана «навигация»"
+            android:textSize="16sp" />
+
+        <Switch
+            android:id="@+id/switchTyreCan"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="Доп. флаг: навигация в CAN"
+            android:textSize="16sp" />
+
+        <Switch
+            android:id="@+id/switchTyreIsa"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="Доп. флаг: карта для ISA"
+            android:textSize="16sp" />
+
+        <Switch
+            android:id="@+id/switchTyreFallback"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="Разрешить запасные номера (если в прошивке нет названий)"
+            android:textSize="16sp" />
+
+        <TextView
+            android:id="@+id/textTyre"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
             android:fontFamily="monospace"
             android:textIsSelectable="true"
             android:textSize="12sp" />

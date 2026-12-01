@@ -34,6 +34,10 @@ import app.speedstrip.car.BsdSides
 import app.speedstrip.car.CarAdb
 import app.speedstrip.car.CarControl
 import app.speedstrip.car.SignalLog
+import app.speedstrip.car.TyreHide
+import app.speedstrip.car.TyreHolder
+import app.speedstrip.map.MapEngine
+import app.speedstrip.map.MapGeometry
 import app.speedstrip.navi.NaviGeometry
 import app.speedstrip.navi.NaviHint
 import app.speedstrip.navi.NaviHints
@@ -112,6 +116,9 @@ class MainActivity : Activity() {
     private lateinit var textNaviNow: TextView
     private lateinit var textNaviHistory: TextView
     private lateinit var textEvents: TextView
+    private lateinit var textMap: TextView
+    private lateinit var textTyre: TextView
+    private var mapCache = ""
 
     private var displayChoices: List<String?> = emptyList() // spinner position -> display name (null = auto)
     private var populatingDisplays = false
@@ -139,6 +146,7 @@ class MainActivity : Activity() {
         setupDisplays()
         setupBlindSpot()
         setupNavi()
+        setupMap()
     }
 
     override fun onResume() {
@@ -147,6 +155,7 @@ class MainActivity : Activity() {
         updatePermissionButtons()
         refreshDisplayList()
         refreshNaviInfo()
+        refreshMapCache()
         renderStatus()
         remindAutostartAfterUpdate()
         refreshAdbSystem()
@@ -943,6 +952,172 @@ class MainActivity : Activity() {
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).roundToInt()
 
+    // ---- mini-map on the cluster, and the tyre panel diagnostic ----
+
+    private fun setupMap() {
+        textMap = findViewById(R.id.textMap)
+        textTyre = findViewById(R.id.textTyre)
+        fun switch(id: Int, get: () -> Boolean, set: (Boolean) -> Unit) = findViewById<Switch>(id).apply {
+            isChecked = get()
+            setOnCheckedChangeListener { _, checked ->
+                set(checked)
+                renderStatus()
+            }
+        }
+        switch(R.id.switchMiniMap, { prefs.miniMap }) { prefs.miniMap = it }
+        switch(R.id.switchMapHideTyres, { prefs.mapHideTyres }) { prefs.mapHideTyres = it }
+        switch(R.id.switchTyreDiag, { prefs.tyreDiag }) { prefs.tyreDiag = it }
+        switch(R.id.switchTyreScreen, { prefs.tyreExtra(TyreHide.KEY_SCREEN) }) { prefs.setTyreExtra(TyreHide.KEY_SCREEN, it) }
+        switch(R.id.switchTyreCan, { prefs.tyreExtra(TyreHide.KEY_CAN) }) { prefs.setTyreExtra(TyreHide.KEY_CAN, it) }
+        switch(R.id.switchTyreIsa, { prefs.tyreExtra(TyreHide.KEY_ISA) }) { prefs.setTyreExtra(TyreHide.KEY_ISA, it) }
+        switch(R.id.switchTyreFallback, { prefs.tyreAllowFallback }) { prefs.tyreAllowFallback = it }
+
+        val labelX = findViewById<TextView>(R.id.labelMapX)
+        val labelY = findViewById<TextView>(R.id.labelMapY)
+        val labelSize = findViewById<TextView>(R.id.labelMapSize)
+        val labelRange = findViewById<TextView>(R.id.labelMapRange)
+        val labelDay = findViewById<TextView>(R.id.labelMapBrightDay)
+        val labelNight = findViewById<TextView>(R.id.labelMapBrightNight)
+        val relabel = {
+            labelX.text = "Карта по горизонтали: ${prefs.mapXPercent} % (0 — у левого края, 100 — у правого)"
+            labelY.text = "Карта по вертикали: ${prefs.mapYPercent} % (0 — вверху, 100 — внизу)"
+            labelSize.text = "Размер карты: ${prefs.mapSizePercent} % высоты экрана"
+            labelRange.text = "Масштаб: ${prefs.mapRangeM} м от машины до края карты " +
+                "(на трассе карта сама отдаляется)"
+            val night = NightMode.isNight(resources.configuration)
+            labelDay.text = "Яркость днём: ${prefs.mapBrightnessDay} %" + (if (!night) " (действует сейчас)" else "")
+            labelNight.text = "Яркость ночью: ${prefs.mapBrightnessNight} %" + (if (night) " (действует сейчас)" else "")
+        }
+        bindPercent(findViewById(R.id.seekMapX), 0, 100, { prefs.mapXPercent }, relabel) { prefs.mapXPercent = it }
+        bindPercent(findViewById(R.id.seekMapY), 0, 100, { prefs.mapYPercent }, relabel) { prefs.mapYPercent = it }
+        bindPercent(findViewById(R.id.seekMapSize), MapGeometry.MIN_SIZE, MapGeometry.MAX_SIZE, { prefs.mapSizePercent }, relabel) {
+            prefs.mapSizePercent = it
+        }
+        // The range slider moves in steps of RANGE_STEP_M metres.
+        bindPercent(
+            findViewById(R.id.seekMapRange), MapGeometry.MIN_RANGE_M / RANGE_STEP_M, MapGeometry.MAX_RANGE_M / RANGE_STEP_M,
+            { prefs.mapRangeM / RANGE_STEP_M }, relabel,
+        ) { prefs.mapRangeM = it * RANGE_STEP_M }
+        bindPercent(
+            findViewById(R.id.seekMapBrightDay), MapGeometry.MIN_BRIGHTNESS, MapGeometry.MAX_BRIGHTNESS,
+            { prefs.mapBrightnessDay }, relabel,
+        ) { prefs.mapBrightnessDay = it }
+        bindPercent(
+            findViewById(R.id.seekMapBrightNight), MapGeometry.MIN_BRIGHTNESS, MapGeometry.MAX_BRIGHTNESS,
+            { prefs.mapBrightnessNight }, relabel,
+        ) { prefs.mapBrightnessNight = it }
+        relabel()
+
+        findViewById<Button>(R.id.buttonMapPreview).setOnClickListener {
+            when {
+                !prefs.miniMap -> toast("Сначала включите мини-карту.")
+                LiveState.overlayDisplay == null ->
+                    toast("Карта работает только при способе вывода «Оверлей», когда полоса на приборке.")
+                else -> {
+                    LiveState.mapPreviewUntil = SystemClock.elapsedRealtime() + MAP_PREVIEW_MS
+                    LiveState.changed()
+                }
+            }
+        }
+        findViewById<Button>(R.id.buttonMapClear).setOnClickListener {
+            AlertDialog.Builder(this)
+                .setTitle("Очистить сохранённые дороги?")
+                .setMessage("Дороги скачаются заново, когда будет связь.")
+                .setPositiveButton("Очистить") { _, _ ->
+                    io.execute {
+                        runCatching { MapEngine.clearCache(this) }
+                        refreshMapCache()
+                    }
+                }
+                .setNegativeButton("Отмена", null)
+                .show()
+        }
+
+        findViewById<Button>(R.id.buttonTyreOpen).setOnClickListener {
+            runCar("Режим навигации: открыть") { TyreHolder.probe(this, open = true) }
+        }
+        findViewById<Button>(R.id.buttonTyreClose).setOnClickListener {
+            LiveState.tyreHoldUntil = 0L
+            runCar("Режим навигации: закрыть") { TyreHolder.probe(this, open = false) }
+        }
+        findViewById<Button>(R.id.buttonTyreHold).setOnClickListener {
+            when {
+                !LiveState.serviceRunning -> toast("Сначала включите полосу: статус держит служба.")
+                !prefs.miniMap && !prefs.tyreDiag ->
+                    toast("Сначала включите «Читать режим навигации машины» в этом блоке.")
+                else -> {
+                    LiveState.tyreProbeUntil = 0L
+                    LiveState.tyreHoldUntil = SystemClock.elapsedRealtime() + TYRE_HOLD_MS
+                    LiveState.changed()
+                    toast("Держу статус навигации 30 секунд: смотрите на приборку.")
+                }
+            }
+        }
+    }
+
+    /** Size of the saved roads (a walk over the files: off the main thread). */
+    private fun refreshMapCache() {
+        io.execute {
+            val (tiles, bytes) = runCatching { MapEngine.cacheUse(this) }.getOrDefault(0 to 0L)
+            mapCache = "Сохранено участков дорог: $tiles (${bytes / 1024} КБ)"
+            runOnUiThread { if (!isFinishing) renderMap() }
+        }
+    }
+
+    private fun gearText(now: Long): String = when (LiveState.gear.rawValue(now)) {
+        1 -> "P"
+        2 -> "R"
+        3 -> "N"
+        4 -> "D"
+        null -> "неизвестна"
+        else -> "?"
+    }
+
+    private fun renderMap() {
+        val now = SystemClock.elapsedRealtime()
+        textMap.text = "Карта: ${LiveState.mapStatus}\nПередача: ${gearText(now)}\n" +
+            "Шины: ${LiveState.tyreNote}\n$mapCache"
+
+        val sb = StringBuilder()
+        for (flag in TyreHide.FLAGS) {
+            val key = flag.def.key
+            val where = LiveState.naviFlags.where(key)
+            val value = LiveState.naviFlags.value(key, now)
+            sb.append(flag.def.label).append(": ").append(value?.toString() ?: "нет данных")
+            if (key == TyreHide.KEY_NAVI) {
+                sb.append(
+                    when (value) {
+                        TyreHide.NAVI_OPEN -> " (открыт)"
+                        TyreHide.NAVI_CLOSED -> " (закрыт)"
+                        else -> ""
+                    }
+                )
+            }
+            sb.append(
+                when {
+                    where == null -> ""
+                    where.fromFirmware -> "  [${where.device}/${where.fid}, из прошивки]"
+                    else -> "  [${where.device}/${where.fid}, запасной номер]"
+                }
+            ).append('\n')
+        }
+        sb.append("Передача: ").append(gearText(now)).append('\n')
+        sb.append("Сейчас: ").append(
+            when {
+                LiveState.tyresWanted -> "держу статус открытым"
+                now < LiveState.tyreProbeUntil -> "разовая проверка, закрою через ${(LiveState.tyreProbeUntil - now) / 1000} с"
+                prefs.tyreMarker != null -> "возвращаю значения машины"
+                else -> "ничего не записано"
+            }
+        ).append('\n')
+        sb.append("Последнее действие: ").append(LiveState.tyreNote).append('\n')
+        val drops = LiveState.naviFlags.drops
+        sb.append("Машина сама сбрасывала статус: ").append(drops).append(" раз")
+        if (drops > 0) sb.append(", в последний раз через ${LiveState.naviFlags.lastHeldMs / 100 / 10f} с после открытия")
+        if (!prefs.miniMap && !prefs.tyreDiag) sb.append("\nЧтение выключено.")
+        textTyre.text = sb.toString()
+    }
+
     // ---- live status ----
 
     private fun renderStatus() {
@@ -994,6 +1169,7 @@ class MainActivity : Activity() {
 
         renderBlindSpot()
         renderNavi()
+        renderMap()
         textEvents.text = EventLog.read(this).ifBlank { "пока пусто" }
     }
 
@@ -1006,6 +1182,9 @@ class MainActivity : Activity() {
         private const val MAX_NAVI_IMAGES = 40
         private const val NAVI_IMAGES_EVERY_MS = 2_000L
         private const val NAVI_PREVIEW_MS = 5_000L
+        private const val MAP_PREVIEW_MS = 20_000L
+        private const val TYRE_HOLD_MS = 30_000L
+        private const val RANGE_STEP_M = 10
         private val naviTime = SimpleDateFormat("dd.MM HH:mm:ss", Locale.US)
     }
 }

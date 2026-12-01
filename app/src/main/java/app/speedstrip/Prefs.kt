@@ -2,6 +2,7 @@ package app.speedstrip
 
 import android.content.Context
 import android.content.SharedPreferences
+import app.speedstrip.map.MapGeometry
 import app.speedstrip.navi.NaviGeometry
 
 /** Where the speed comes from. */
@@ -177,6 +178,88 @@ class Prefs(context: Context) {
             sp.edit().putBoolean(KEY_PROJECTION_MARKER, v).commit()
         }
 
+    // ---- mini-map on the cluster ----
+
+    /** Draw the roads around the car on the cluster, where the tyre pressures are. */
+    var miniMap: Boolean
+        get() = sp.getBoolean(KEY_MINIMAP, false)
+        set(v) = sp.edit().putBoolean(KEY_MINIMAP, v).apply()
+
+    // Mini-map: centre in % of the display, side in % of the display height.
+    var mapXPercent: Int
+        get() = sp.getInt(KEY_MAP_X, MapGeometry.DEFAULT_X)
+        set(v) = sp.edit().putInt(KEY_MAP_X, v).apply()
+
+    var mapYPercent: Int
+        get() = sp.getInt(KEY_MAP_Y, MapGeometry.DEFAULT_Y)
+        set(v) = sp.edit().putInt(KEY_MAP_Y, v).apply()
+
+    var mapSizePercent: Int
+        get() = sp.getInt(KEY_MAP_SIZE, MapGeometry.DEFAULT_SIZE)
+        set(v) = sp.edit().putInt(KEY_MAP_SIZE, v).apply()
+
+    /** Metres from the car to the edge of the map at town speeds. */
+    var mapRangeM: Int
+        get() = sp.getInt(KEY_MAP_RANGE, MapGeometry.DEFAULT_RANGE_M)
+        set(v) = sp.edit().putInt(KEY_MAP_RANGE, v).apply()
+
+    var mapBrightnessDay: Int
+        get() = sp.getInt(KEY_MAP_BRIGHTNESS_DAY, MapGeometry.DEFAULT_BRIGHTNESS_DAY)
+        set(v) = sp.edit().putInt(KEY_MAP_BRIGHTNESS_DAY, v).apply()
+
+    var mapBrightnessNight: Int
+        get() = sp.getInt(KEY_MAP_BRIGHTNESS_NIGHT, MapGeometry.DEFAULT_BRIGHTNESS_NIGHT)
+        set(v) = sp.edit().putInt(KEY_MAP_BRIGHTNESS_NIGHT, v).apply()
+
+    /** While the map is drawn, make the cluster remove its tyre-pressure panel (see car/TyreHide). */
+    var mapHideTyres: Boolean
+        get() = sp.getBoolean(KEY_MAP_HIDE_TYRES, true)
+        set(v) = sp.edit().putBoolean(KEY_MAP_HIDE_TYRES, v).apply()
+
+    /** Diagnostic: read the car's navigation-mode values even while the map is off. */
+    var tyreDiag: Boolean
+        get() = sp.getBoolean(KEY_TYRE_DIAG, false)
+        set(v) = sp.edit().putBoolean(KEY_TYRE_DIAG, v).apply()
+
+    /** Allow writing to the car by numbers known from other BYD cars when the firmware has no such name. */
+    var tyreAllowFallback: Boolean
+        get() = sp.getBoolean(KEY_TYRE_ALLOW_FALLBACK, false)
+        set(v) = sp.edit().putBoolean(KEY_TYRE_ALLOW_FALLBACK, v).apply()
+
+    /** Also write the extra navigation-mode flag [key] (one of TyreHide's keys) when hiding the tyres. */
+    fun tyreExtra(key: String): Boolean = sp.getBoolean(KEY_TYRE_EXTRA + key, false)
+
+    fun setTyreExtra(key: String, on: Boolean) = sp.edit().putBoolean(KEY_TYRE_EXTRA + key, on).apply()
+
+    /**
+     * What has to be written back to the car to bring the tyre panel back (TyreHide.encodeMarker), or
+     * null when nothing of ours is set there. Saved before the first write and written synchronously:
+     * the car kills the app within a second when it is switched off.
+     */
+    var tyreMarker: String?
+        get() = sp.getString(KEY_TYRE_MARKER, null)
+        set(v) {
+            sp.edit().putString(KEY_TYRE_MARKER, v).commit()
+        }
+
+    // Position, course and gear used by [SourceMode.SIMULATION] (test mode on a phone / PC).
+    var simLat: Double
+        get() = sp.getString(KEY_SIM_LAT, null)?.toDoubleOrNull() ?: 55.7539
+        set(v) = sp.edit().putString(KEY_SIM_LAT, v.toString()).apply()
+
+    var simLon: Double
+        get() = sp.getString(KEY_SIM_LON, null)?.toDoubleOrNull() ?: 37.6208
+        set(v) = sp.edit().putString(KEY_SIM_LON, v.toString()).apply()
+
+    var simBearing: Float
+        get() = sp.getFloat(KEY_SIM_BEARING, 0f)
+        set(v) = sp.edit().putFloat(KEY_SIM_BEARING, v).apply()
+
+    /** Raw gear value: 1 P, 2 R, 3 N, 4 D. */
+    var simGear: Int
+        get() = sp.getInt(KEY_SIM_GEAR, 4)
+        set(v) = sp.edit().putInt(KEY_SIM_GEAR, v).apply()
+
     /** The car's ADB has answered at least once on this install. */
     var adbEverWorked: Boolean
         get() = sp.getBoolean(KEY_ADB_EVER_WORKED, false)
@@ -246,6 +329,22 @@ class Prefs(context: Context) {
         const val KEY_ADB_EVER_WORKED = "adb_ever_worked"
         const val KEY_LAST_VERSION = "last_seen_version"
         const val KEY_EVENT_LOG = "event_log"
+        const val KEY_MINIMAP = "minimap"
+        const val KEY_MAP_X = "map_x"
+        const val KEY_MAP_Y = "map_y"
+        const val KEY_MAP_SIZE = "map_size"
+        const val KEY_MAP_RANGE = "map_range"
+        const val KEY_MAP_BRIGHTNESS_DAY = "map_brightness_day"
+        const val KEY_MAP_BRIGHTNESS_NIGHT = "map_brightness_night"
+        const val KEY_MAP_HIDE_TYRES = "map_hide_tyres"
+        const val KEY_TYRE_DIAG = "tyre_diag"
+        const val KEY_TYRE_ALLOW_FALLBACK = "tyre_allow_fallback"
+        const val KEY_TYRE_EXTRA = "tyre_extra_"
+        const val KEY_TYRE_MARKER = "tyre_marker"
+        const val KEY_SIM_LAT = "sim_lat"
+        const val KEY_SIM_LON = "sim_lon"
+        const val KEY_SIM_BEARING = "sim_bearing"
+        const val KEY_SIM_GEAR = "sim_gear"
 
         const val DEFAULT_HEIGHT_PERCENT = 8
         const val MIN_HEIGHT_PERCENT = 2

@@ -11,7 +11,8 @@
     <!-- GPS fallback from a service started at boot (Android 11+); granted over the car's ADB. -->
     <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
-    <!-- Needed for the socket to the head unit's own adbd on 127.0.0.1:5555. -->
+    <!-- The socket to the head unit's own adbd on 127.0.0.1:5555, and the mini-map's road data
+         (OpenStreetMap through public Overpass servers, https only). -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Granted over the car's ADB while it works: lets the app bring ADB back after a reboot later. -->

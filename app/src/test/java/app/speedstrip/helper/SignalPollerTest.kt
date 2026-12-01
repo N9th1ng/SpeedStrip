@@ -1,6 +1,7 @@
 package app.speedstrip.helper
 
 import app.speedstrip.car.BlindSpotSignals
+import app.speedstrip.car.TyreHide
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -49,6 +50,26 @@ class SignalPollerTest {
             RawReply(0, "")
         }
         assertEquals(listOf(1098907664, 1098907666), fids)
+    }
+
+    @Test fun gearAndNaviFlagsAreReadOnEveryTick() {
+        val poller = SignalPoller(SignalPoller.BSD_KEYS + "GEAR", TyreHide.DEFS) { out += it }
+        assertEquals(
+            listOf(
+                "SIGDEF LCA_L 1038 1098907664 fallback", "SIGDEF LCA_R 1038 1098907666 fallback",
+                "SIGDEF GEAR 1011 555745336 fallback", "SIGDEF NAVI_ST 1007 1138753594 fallback",
+                "SIGDEF NAVI_SCREEN 1023 1276174357 fallback", "SIGDEF CAN_NAVI 1014 1083203624 fallback",
+                "SIGDEF ISA_MAP 1014 1262485592 fallback",
+            ),
+            out.filter { it.startsWith("SIGDEF ") },
+        )
+        out.clear()
+        poller.poll(3) { _, device, _ -> RawReply(if (device == 1007) 4 else 1, "") }
+        assertTrue(out.toString(), "SIG NAVI_ST 4" in out && "SIG GEAR 1" in out)
+        // Only the navigation flags, no blind-spot signal at all.
+        out.clear()
+        SignalPoller(emptySet(), TyreHide.DEFS) { out += it }
+        assertEquals(4, out.count { it.startsWith("SIGDEF ") })
     }
 
     @Test fun stopLinesClearEverySignal() {

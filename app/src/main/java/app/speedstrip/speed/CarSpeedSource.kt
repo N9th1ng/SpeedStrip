@@ -28,6 +28,8 @@ class CarSpeedSource(
     private val forcedFid: Int?,
     private val signals: HelperSignals = HelperSignals.NONE,
     private val logSignals: Boolean = false,
+    /** Also read the gear selector and the navigation-mode values (mini-map, tyre panel). */
+    private val carState: Boolean = false,
 ) : SpeedSource {
     private val appContext = context.applicationContext
 
@@ -87,6 +89,8 @@ class CarSpeedSource(
                     if (!running) break // stop() already reset the levels; do not revive them
                     lastLineAt = SystemClock.elapsedRealtime()
                     LiveState.blindSpot.onLine(lastLineAt)
+                    LiveState.gear.onLine(lastLineAt)
+                    LiveState.naviFlags.onLine(lastLineAt)
                     if (handle(line.trim(), onSpeed)) backoffMs = 2_000L
                 }
                 if (running) note("помощник остановился")
@@ -132,7 +136,7 @@ class CarSpeedSource(
         // Kill a leftover copy first (matched by its exact process name), then start a fresh one.
         return "p=\$(pidof $PROCESS_NAME) && kill \$p 2>/dev/null; " +
             "export CLASSPATH='$apk'; exec app_process /system/bin --nice-name=$PROCESS_NAME " +
-            "${SpeedHelper::class.java.name} $PERIOD_MS ${forcedFid ?: ""} ${HelperArgs.flag(signals)}"
+            "${SpeedHelper::class.java.name} $PERIOD_MS ${forcedFid ?: ""} ${HelperArgs.flags(signals, gear = carState, naviStatus = carState)}"
     }
 
     /** Returns true for a valid reading. */
@@ -165,9 +169,12 @@ class CarSpeedSource(
             }
             "SIGDEF" -> {
                 // SIGDEF <key> <device> <fid> <how>
-                if (!logSignals) return false
                 val p = line.split(' ')
                 val key = p.getOrNull(1) ?: return false
+                LiveState.naviFlags.onDef(
+                    key, p.getOrNull(2)?.toIntOrNull() ?: 0, p.getOrNull(3)?.toIntOrNull() ?: 0, p.getOrNull(4) ?: "?",
+                )
+                if (!logSignals) return false
                 SignalLog.onDef(
                     appContext,
                     SignalStats.Def(
@@ -185,8 +192,11 @@ class CarSpeedSource(
                 val value = parts.getOrNull(2)?.trim().orEmpty()
                 if (value.isEmpty()) return false
                 val edgesChanged = LiveState.blindSpot.onSignal(key, value)
+                val now = SystemClock.elapsedRealtime()
+                val gearChanged = LiveState.gear.onSignal(key, value, now)
+                val naviChanged = LiveState.naviFlags.onSignal(key, value, now, holding = LiveState.tyresWanted)
                 val logged = logSignals && SignalLog.onValue(appContext, key, value)
-                if (edgesChanged || logged) LiveState.changed()
+                if (edgesChanged || gearChanged || naviChanged || logged) LiveState.changed()
             }
             "SIGINFO" -> EventLog.add(appContext, "Слепые зоны: " + line.removePrefix("SIGINFO").trim())
             "INFO" -> note(line.removePrefix("INFO").trim())

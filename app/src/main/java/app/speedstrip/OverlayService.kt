@@ -30,7 +30,11 @@ import app.speedstrip.car.CarControl
 import app.speedstrip.car.ClusterPick
 import app.speedstrip.car.BsdSides
 import app.speedstrip.car.DumpsysDisplays
+import app.speedstrip.car.Gear
+import app.speedstrip.car.TyreHolder
 import app.speedstrip.helper.HelperSignals
+import app.speedstrip.map.MapEngine
+import app.speedstrip.map.MapWindow
 import app.speedstrip.navi.NaviWindow
 import app.speedstrip.speed.AutoSpeedSource
 import app.speedstrip.speed.CarSpeedSource
@@ -61,10 +65,19 @@ class OverlayService : Service() {
     private var overlay: OverlayWindow? = null
     private var edges: EdgeWindows? = null
     private var navi: NaviWindow? = null
+    private var mapEngine: MapEngine? = null
+    private var mapWindow: MapWindow? = null
+    private lateinit var tyres: TyreHolder
+    /** When the car last moved faster than walking pace (for the map while the gear is unknown). */
+    private var lastMovedAt = 0L
+    /** When the map last had a fresh position and roads to draw. */
+    private var mapDrawnAt = 0L
     private val liveListener: () -> Unit = {
         applyBsd()
         applyNavi()
+        applyMap()
     }
+    private val mapCheck = Runnable { applyMap() }
     private val bsdCheck = Runnable { applyBsd() }
     private val naviCheck = Runnable { applyNavi() }
     private var lastSpeed: Float? = null
@@ -133,6 +146,7 @@ class OverlayService : Service() {
         prefs = Prefs(this)
         worker = Executors.newSingleThreadScheduledExecutor()
         goForeground() // first thing: a foreground service must call this within seconds
+        tyres = TyreHolder(this).also { it.start() } // also undoes what an earlier run left set in the car
         LiveState.serviceRunning = true
         config = prefs.stripConfig()
         prefs.sp.registerOnSharedPreferenceChangeListener(prefListener)
@@ -196,6 +210,8 @@ class OverlayService : Service() {
         removeOverlay()
         removeEdges()
         removeNavi()
+        removeMap()
+        tyres.shutdown()
         worker.shutdownNow()
         if (LiveState.projectionOnHere) {
             // Best effort (the process may still be alive, e.g. the strip was switched off in settings).
@@ -234,6 +250,7 @@ class OverlayService : Service() {
         removeOverlay()
         removeEdges()
         removeNavi()
+        removeMap()
         setWantedActivity(null)
         LiveState.outputLabel = "ожидание: экран выключен"
         EventLog.add(this, reason)
@@ -263,7 +280,9 @@ class OverlayService : Service() {
             prefs.bsdEdges -> HelperSignals.BSD
             else -> HelperSignals.NONE
         }
-        fun car() = CarSpeedSource(this, prefs.forcedFid, signals, logSignals = prefs.blindSpotDiag)
+        // The mini-map follows the gear and holds the car's navigation status: both come from the helper.
+        val carState = prefs.miniMap || prefs.tyreDiag
+        fun car() = CarSpeedSource(this, prefs.forcedFid, signals, logSignals = prefs.blindSpotDiag, carState = carState)
         val src: SpeedSource = when (prefs.sourceMode) {
             SourceMode.SIMULATION -> SimulatedSpeedSource(prefs)
             SourceMode.GPS -> GpsSpeedSource(this)
@@ -286,6 +305,7 @@ class OverlayService : Service() {
         }
         lastSpeed = null
         applyColor(animate = false)
+        mapEngine?.refreshFeed() // simulation and the real GPS feed the map differently
         goForeground() // the foreground-service type depends on GPS use
     }
 
@@ -295,6 +315,7 @@ class OverlayService : Service() {
         lastSpeedAt = SystemClock.elapsedRealtime()
         LiveState.speedKmh = kmh
         LiveState.sourceLabel = source?.label ?: "—"
+        if (kmh >= MOVING_KMH) lastMovedAt = lastSpeedAt
         if (coldGuardArmed && kmh >= 10f) {
             coldGuardArmed = false
             EventLog.add(this, "машина поехала: полоса больше не засыпает при выключении экрана")
@@ -375,6 +396,7 @@ class OverlayService : Service() {
             removeOverlay()
             removeEdges()
             removeNavi()
+            removeMap()
             setWantedActivity(null)
             return
         }
@@ -402,11 +424,13 @@ class OverlayService : Service() {
                 setOutputLabel("оверлей на ${DisplayTargets.describe(display)}")
                 updateEdges(display)
                 updateNavi(display)
+                updateMap(display)
             }
             is Target.Activity -> {
                 removeOverlay()
                 removeEdges()
                 removeNavi()
+                removeMap()
                 setWantedActivity(target.displayId)
                 setOutputLabel("окно через ADB на дисплее #${target.displayId}")
                 requestTick()
@@ -415,6 +439,7 @@ class OverlayService : Service() {
                 removeOverlay()
                 removeEdges()
                 removeNavi()
+                removeMap()
                 setWantedActivity(null)
                 setOutputLabel("нет")
                 setProblem(target.reason)
@@ -514,6 +539,83 @@ class OverlayService : Service() {
         val preview = LiveState.naviPreview?.takeIf { now < LiveState.naviPreviewUntil }
         n.show(preview ?: LiveState.naviHint)
         if (preview != null) main.postDelayed(naviCheck, LiveState.naviPreviewUntil - now)
+    }
+
+    // ---- mini-map and the tyre panel ----
+
+    /** Keeps the mini-map window on [display] (the strip's display), or removes it when switched off. */
+    private fun updateMap(display: Display) {
+        if (!prefs.miniMap || !Settings.canDrawOverlays(this)) {
+            removeMap()
+            return
+        }
+        val engine = mapEngine ?: MapEngine(this, prefs).also { e ->
+            mapEngine = e
+            e.onRoads = { roads -> mapWindow?.setRoads(roads) }
+            e.start()
+        }
+        val spec = MapWindow.specFor(display, prefs, NightMode.isNight(resources.configuration))
+        val current = mapWindow
+        if (current == null || current.displayId != display.displayId || current.spec != spec) {
+            current?.remove()
+            mapWindow = null
+            try {
+                mapWindow = MapWindow.attach(this, display, spec, engine.tracker).also { it.setRoads(engine.roads) }
+            } catch (e: Exception) {
+                Log.w(TAG, "map window attach failed", e)
+                EventLog.add(this, "мини-карта: не удалось вывести на #${display.displayId}: ${e.message}")
+            }
+        }
+        applyMap()
+    }
+
+    private fun removeMap() {
+        mapWindow?.remove()
+        mapWindow = null
+        mapEngine?.stop()
+        mapEngine = null
+        mapDrawnAt = 0L
+        applyMap()
+    }
+
+    /**
+     * Shows the map while the car is not parked, and asks for the tyre panel to be hidden only while
+     * the map really has something to draw there (a fresh position and the roads under the car) and
+     * the gear is known: the zone must never be left empty, nor the map drawn over the tyres for long.
+     * Looks again every [MAP_CHECK_MS], so nothing depends on another event arriving.
+     */
+    private fun applyMap() {
+        main.removeCallbacks(mapCheck)
+        if (destroyed) {
+            tyres.setWanted(false)
+            return
+        }
+        val now = SystemClock.elapsedRealtime()
+        val window = mapWindow
+        val engine = mapEngine
+        val hold = now < LiveState.tyreHoldUntil // asked for on the settings screen
+        var hide = false
+        if (window != null && engine != null) {
+            val gear = LiveState.gear.current(now)
+            val preview = now < LiveState.mapPreviewUntil
+            val inGear = preview || gear == Gear.MOVING
+            val moving = inGear ||
+                (gear == Gear.UNKNOWN && lastMovedAt != 0L && now - lastMovedAt < MOVED_KEEP_MS)
+            window.setShown(moving)
+            val ready = engine.ready(now)
+            if (moving && ready && window.displayId != Display.DEFAULT_DISPLAY) mapDrawnAt = now
+            hide = prefs.mapHideTyres && inGear && mapDrawnAt != 0L && now - mapDrawnAt <= DRAWN_GRACE_MS
+            LiveState.mapStatus = when {
+                !moving && gear == Gear.PARK -> "скрыта: передача P"
+                !moving -> "скрыта: передача неизвестна, машина не едет"
+                !ready -> "ждёт данные"
+                else -> "показана"
+            } + "; " + engine.status(now)
+        } else {
+            LiveState.mapStatus = if (prefs.miniMap) "нет окна на приборке (нужен способ вывода «Оверлей»)" else "выключена"
+        }
+        tyres.setWanted(hide || hold)
+        if (window != null || hold) main.postDelayed(mapCheck, MAP_CHECK_MS)
     }
 
     private fun setWantedActivity(displayId: Int?) {
@@ -624,6 +726,13 @@ class OverlayService : Service() {
                 if (live) startSource() // the helper reads the LCA levels only while the edges are on
                 updateOutput()
             }
+            Prefs.KEY_MINIMAP, Prefs.KEY_TYRE_DIAG -> {
+                if (live) startSource() // the helper reads the gear and the navigation status only for the map
+                updateOutput()
+            }
+            Prefs.KEY_MAP_X, Prefs.KEY_MAP_Y, Prefs.KEY_MAP_SIZE, Prefs.KEY_MAP_RANGE,
+            Prefs.KEY_MAP_BRIGHTNESS_DAY, Prefs.KEY_MAP_BRIGHTNESS_NIGHT -> updateOutput()
+            Prefs.KEY_MAP_HIDE_TYRES -> applyMap()
             Prefs.KEY_BSD_SLANT, Prefs.KEY_BSD_QUIET_WIDTH, Prefs.KEY_BSD_ALARM_WIDTH,
             Prefs.KEY_BSD_BRIGHTNESS_DAY, Prefs.KEY_BSD_BRIGHTNESS_NIGHT,
             Prefs.KEY_NAVI_HINTS, Prefs.KEY_NAVI_STREET, Prefs.KEY_NAVI_ARRIVAL,
@@ -679,6 +788,12 @@ class OverlayService : Service() {
     companion object {
         private const val TAG = "SpeedStrip"
         private const val BSD_CHECK_MS = 500L
+        private const val MAP_CHECK_MS = 1_000L
+        private const val MOVING_KMH = 5f
+        /** With the gear unknown the map stays this long after the car last moved. */
+        private const val MOVED_KEEP_MS = 180_000L
+        /** The tyre panel comes back when the map has had nothing to draw for this long. */
+        private const val DRAWN_GRACE_MS = 4_000L
         private const val CHANNEL_ID = "strip"
         private const val NOTIFICATION_ID = 1
         private const val STALE_MS = 4_000L

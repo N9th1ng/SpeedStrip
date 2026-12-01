@@ -13,8 +13,8 @@ android {
         // DiLink head units run Android 9/10; 26 is the first API with TYPE_APPLICATION_OVERLAY.
         minSdk = 26
         targetSdk = 35
-        versionCode = 6
-        versionName = "0.6"
+        versionCode = 7
+        versionName = "0.7"
     }
 
     buildTypes {
@@ -36,4 +36,6 @@ dependencies {
     // The ADB client is our own (car/AdbLink.kt), using the handshake and plain `shell:` service that
     // BYDMate uses on DiLink 5 (the dadb library always used shell v2 and never got through on the car).
     testImplementation("junit:junit:4.13.2")
+    // The Android SDK has org.json built in; plain JVM unit tests need the real thing (map/Overpass.kt).
+    testImplementation("org.json:json:20240303")
 }

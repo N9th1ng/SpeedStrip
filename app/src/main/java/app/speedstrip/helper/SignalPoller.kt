@@ -15,10 +15,13 @@ internal class RawReply(val bits: Int?, val why: String, val dead: Boolean = fal
  *   "SIGINFO <text>"                      diagnostics
  * The core signals are read on every tick; the extra ADAS fields found by name every [EXTRA_EVERY]
  * ticks; a signal that keeps failing only every [SLOW_EVERY] ticks. With [only] just those core
- * signals are read (no extras), e.g. [BSD_KEYS] for the cluster edges.
+ * signals are read (no ADAS extras), e.g. [BSD_KEYS] for the cluster edges. The [more] signals (the
+ * navigation-mode values) are always read, on every tick; their fid is looked up by name in every
+ * nested class of the firmware catalog.
  */
 internal class SignalPoller(
     private val only: Set<String>? = null,
+    more: List<BlindSpotSignals.Def> = emptyList(),
     private val emit: (String) -> Unit,
 ) {
     private class Sig(val key: String, val device: Int, val fid: Int, val core: Boolean) {
@@ -36,9 +39,10 @@ internal class SignalPoller(
         val constants = runCatching { Class.forName("android.hardware.bydauto.BYDAutoConstants") }.getOrNull()
         fun device(name: String, fallback: Int) = constants?.let { SpeedHelper.staticInt(it, name) } ?: fallback
 
-        for (d in BlindSpotSignals.CORE) {
-            if (only != null && d.key !in only) continue
+        for (d in BlindSpotSignals.CORE + more) {
+            if (only != null && d.key !in only && d !in more) continue
             val fromFirmware = nested[d.cls]?.let { SpeedHelper.staticInt(it, d.field) }
+                ?: if (d in more) nested.values.firstNotNullOfOrNull { SpeedHelper.staticInt(it, d.field) } else null
             add(
                 d.key, device(d.deviceConst, d.fallbackDevice), fromFirmware ?: d.fallbackFid,
                 if (fromFirmware != null) "firmware" else "fallback", core = true,

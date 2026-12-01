@@ -5,6 +5,8 @@ import android.os.Handler
 import android.os.Looper
 import app.speedstrip.car.BlindSpotTracker
 import app.speedstrip.car.BsdSides
+import app.speedstrip.car.GearTracker
+import app.speedstrip.car.NaviFlagsTracker
 import app.speedstrip.car.ShellDisplay
 import app.speedstrip.navi.NaviHint
 import java.util.concurrent.CopyOnWriteArraySet
@@ -56,6 +58,26 @@ object LiveState {
     /** Preview asked for on the settings screen, shown until [bsdPreviewUntil]. */
     @Volatile var bsdPreview: BsdSides? = null
     @Volatile var bsdPreviewUntil: Long = 0L
+
+    // Gear and the car's navigation mode (mini-map, tyre panel)
+    /** The gear selector, from the speed helper (or the simulation). */
+    val gear = GearTracker()
+    /** The navigation-mode values of the car and where the firmware keeps them. */
+    val naviFlags = NaviFlagsTracker()
+    /** The tyre panel should be hidden right now (the navigation status is being held open). */
+    @Volatile var tyresWanted = false
+    /** What the last attempt to hide or restore the tyre panel did, for the settings screen. */
+    @Volatile var tyreNote: String = "—"
+    /** A test write from the settings screen is being watched until then: it is not undone before. */
+    @Volatile var tyreProbeUntil: Long = 0L
+    /** The settings screen asked to hold the tyre panel hidden until then, map or no map. */
+    @Volatile var tyreHoldUntil: Long = 0L
+
+    // Mini-map (times are SystemClock.elapsedRealtime())
+    /** Show the map until then whatever the gear (the «show for 20 s» button). */
+    @Volatile var mapPreviewUntil: Long = 0L
+    /** What the map is doing, for the settings screen. */
+    @Volatile var mapStatus: String = "—"
 
     // Navigator card (times are SystemClock.elapsedRealtime())
     /** Yandex Navigator's current hint, from its guidance notification; null = no route. */
