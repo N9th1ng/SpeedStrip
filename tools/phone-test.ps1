@@ -88,6 +88,11 @@ Save-Screen 'map-drive-east'
 Send-Map --ef map_bearing 180
 Start-Sleep -Seconds 4
 Save-Screen 'map-drive-south'
+# A made-up Navigator hint: the road ahead is highlighted; the map leaned back, with buildings (they download first).
+Send-Map --es navi_distance '300 м' --es navi_street 'улица Ильинка' --es navi_side right --ei map_tilt 50 --ez map_buildings true
+Start-Sleep -Seconds 40
+Save-Screen 'map-route-tilt'
+Send-Map --ei map_tilt 0 --ez map_buildings false
 Send-Map --ei gear 1 --ei speed 0
 Start-Sleep -Seconds 3
 Save-Screen 'map-park'

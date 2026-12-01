@@ -23,7 +23,7 @@ class LandPicture(val bitmap: Bitmap, val anchorLat: Double, val anchorLon: Doub
 object LandBaker {
     const val GREEN = 0x6B2F8F5B
     const val WATER = 0x993A86D6.toInt()
-    const val BUILDING = 0x339FB0CC
+    const val BUILDING = 0x559FB0CC
 
     /** The picture is never larger than this many pixels across. */
     const val MAX_PX = 1024

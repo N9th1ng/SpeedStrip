@@ -38,6 +38,7 @@ import app.speedstrip.car.TyreHide
 import app.speedstrip.car.TyreHolder
 import app.speedstrip.map.MapEngine
 import app.speedstrip.map.MapGeometry
+import app.speedstrip.map.MapPalette
 import app.speedstrip.navi.NaviGeometry
 import app.speedstrip.navi.NaviHint
 import app.speedstrip.navi.NaviHints
@@ -1007,6 +1008,65 @@ class MainActivity : Activity() {
             { prefs.mapBrightnessNight }, relabel,
         ) { prefs.mapBrightnessNight = it }
         relabel()
+
+        switch(R.id.switchMapRoute, { prefs.mapRoute }) { prefs.mapRoute = it }
+        switch(R.id.switchMapStreetName, { prefs.mapStreetName }) { prefs.mapStreetName = it }
+        switch(R.id.switchMapLand, { prefs.mapLand }) { prefs.mapLand = it }
+        switch(R.id.switchMapBuildings, { prefs.mapBuildings }) { prefs.mapBuildings = it }
+        switch(R.id.switchMapYards, { prefs.mapYards }) { prefs.mapYards = it }
+        switch(R.id.switchMapOneWay, { prefs.mapOneWay }) { prefs.mapOneWay = it }
+        switch(R.id.switchMapCircle, { prefs.mapCircle }) { prefs.mapCircle = it }
+        switch(R.id.switchMapNorthUp, { prefs.mapNorthUp }) { prefs.mapNorthUp = it }
+        switch(R.id.switchMapAutoZoom, { prefs.mapAutoZoom }) { prefs.mapAutoZoom = it }
+        val labelTilt = findViewById<TextView>(R.id.labelMapTilt)
+        val labelThickness = findViewById<TextView>(R.id.labelMapThickness)
+        val labelRoadColor = findViewById<TextView>(R.id.labelMapRoadColor)
+        val labelRouteColor = findViewById<TextView>(R.id.labelMapRouteColor)
+        val relook = {
+            labelTilt.text = "Наклон карты: ${prefs.mapTilt}°" +
+                (if (prefs.mapTilt == 0) " (вид сверху)" else " (в перспективе; при «север вверху» не действует)")
+            labelThickness.text = "Толщина линий: ${prefs.mapThickness} %"
+            labelRoadColor.text = "Цвет дорог: " + MapPalette.ROAD_NAMES[prefs.mapRoadColor.coerceIn(0, MapPalette.ROAD_NAMES.size - 1)]
+            labelRouteColor.text = "Цвет маршрута: " + MapPalette.ROUTE_NAMES[prefs.mapRouteColor.coerceIn(0, MapPalette.ROUTE_NAMES.size - 1)]
+        }
+        // The tilt moves in steps of 5 degrees, the thickness in steps of 10 %.
+        bindPercent(findViewById(R.id.seekMapTilt), 0, MapGeometry.MAX_TILT / 5, { prefs.mapTilt / 5 }, relook) { prefs.mapTilt = it * 5 }
+        bindPercent(
+            findViewById(R.id.seekMapThickness), MapGeometry.MIN_THICKNESS / 10, MapGeometry.MAX_THICKNESS / 10,
+            { prefs.mapThickness / 10 }, relook,
+        ) { prefs.mapThickness = it * 10 }
+        bindPercent(findViewById(R.id.seekMapRoadColor), 0, MapPalette.ROAD_NAMES.size - 1, { prefs.mapRoadColor }, relook) { prefs.mapRoadColor = it }
+        bindPercent(findViewById(R.id.seekMapRouteColor), 0, MapPalette.ROUTE_NAMES.size - 1, { prefs.mapRouteColor }, relook) { prefs.mapRouteColor = it }
+        relook()
+
+        fun area(buttonId: Int, km: Int) = findViewById<Button>(buttonId).setOnClickListener {
+            val engine = MapEngine.current
+            val plan = engine?.areaPlan(km)
+            when {
+                engine == null -> toast("Загрузка идёт вместе с картой: включите мини-карту и полосу.")
+                plan == null -> toast("Координат машины ещё нет: дождитесь GPS.")
+                else -> AlertDialog.Builder(this)
+                    .setTitle("Скачать область $km км вокруг машины?")
+                    .setMessage(
+                        "Участков: ${plan.first}, запросов к серверу: ${plan.second} (по одному на каждый включённый слой). " +
+                            "По 8–12 секунд на запрос — около ${(plan.second * 12 + 59) / 60} мин, если сервер не занят. " +
+                            "Уже скачанное пропускается; загрузку можно остановить, она продолжится с того же места.",
+                    )
+                    .setPositiveButton("Скачать") { _, _ ->
+                        engine.startArea(km)?.let { toast(it) }
+                        renderStatus()
+                    }
+                    .setNegativeButton("Отмена", null)
+                    .show()
+            }
+        }
+        area(R.id.buttonMapArea5, 5)
+        area(R.id.buttonMapArea10, 10)
+        area(R.id.buttonMapArea20, 20)
+        findViewById<Button>(R.id.buttonMapAreaStop).setOnClickListener {
+            MapEngine.current?.stopArea() ?: run { prefs.mapArea = "" }
+            renderStatus()
+        }
 
         findViewById<Button>(R.id.buttonMapPreview).setOnClickListener {
             when {

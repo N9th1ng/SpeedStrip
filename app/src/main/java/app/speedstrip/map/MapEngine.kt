@@ -49,7 +49,7 @@ class MapEngine(context: Context, private val prefs: Prefs) {
     @Volatile var landScale: Float = 0.6f
 
     /** The map window's look, which decides how far around the car data is needed. */
-    @Volatile private var tilted = false
+    @Volatile private var tiltDeg = 0
 
     @Volatile private var lastFix: MapFix? = null
     @Volatile private var wanted: List<Tile> = emptyList()
@@ -107,13 +107,13 @@ class MapEngine(context: Context, private val prefs: Prefs) {
 
     /** The settings or the window changed: ask for the layers now wanted and draw again. */
     fun refresh(look: MapLook?) {
-        if (look != null) tilted = look.tilted
+        if (look != null) tiltDeg = if (look.tilted) look.tiltDeg else 0
         lastFix?.let { want(it) }
         applyArea()
         reselect()
     }
 
-    private fun selectRadius(): Float = MapGeometry.selectRadiusM(prefs.mapRangeM, prefs.mapAutoZoom, tilted)
+    private fun selectRadius(): Float = MapGeometry.selectRadiusM(prefs.mapRangeM, prefs.mapAutoZoom, tiltDeg)
 
     private fun layers(): List<Layer> = listOfNotNull(
         Layer.ROADS,

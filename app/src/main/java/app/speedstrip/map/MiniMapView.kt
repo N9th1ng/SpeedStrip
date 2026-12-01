@@ -193,7 +193,7 @@ class MiniMapView(
         var right = 0f
         var bottom = 0f
         if (tilted) {
-            val ahead = MapGeometry.tiltAheadM(rangeM) * scale
+            val ahead = MapGeometry.tiltAheadM(rangeM, look.tiltDeg) * scale
             val behind = MapGeometry.TILT_BEHIND * rangeM * scale
             val groundW = MapGeometry.TILT_WIDTH * rangeM * scale
             left = carX - groundW / 2f
@@ -285,7 +285,7 @@ class MiniMapView(
         canvas.restore()
         s.street?.let { name ->
             val text = TextUtils.ellipsize(name, namePaint, w * 0.86f, TextUtils.TruncateAt.END).toString()
-            canvas.drawText(text, w / 2f, h - side * 0.05f, namePaint)
+            canvas.drawText(text, w / 2f, h - side * (if (look.circle) NAME_UP_ROUND else NAME_UP), namePaint)
         }
         canvas.restoreToCount(layer)
     }
@@ -301,6 +301,10 @@ class MiniMapView(
 
         /** One-way arrows are noise once the map is zoomed out this far. */
         private const val CHEVRON_MAX_RANGE_M = 450f
+
+        /** The street name's baseline above the bottom edge, in window sides: higher in a round map, clear of the rim. */
+        private const val NAME_UP = 0.05f
+        private const val NAME_UP_ROUND = 0.13f
 
         /** The far edge of a tilted map fades out over this part of the window side. */
         private const val HORIZON_FADE = 0.14f

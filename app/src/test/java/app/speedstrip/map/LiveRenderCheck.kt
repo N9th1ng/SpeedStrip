@@ -70,7 +70,7 @@ class LiveRenderCheck {
 
         val html = StringBuilder("<html><body style='margin:0;background:#050b1a;font-family:Segoe UI;color:#cdd7ea'><div style='display:flex;flex-wrap:wrap'>")
         fun panel(caption: String, look: MapLook, speedKmh: Float, withBuildings: Boolean, withYards: Boolean, withRoute: Boolean, empty: Boolean = false) {
-            val radius = MapGeometry.selectRadiusM(look.rangeM, look.autoZoom, look.tilted)
+            val radius = MapGeometry.selectRadiusM(look.rangeM, look.autoZoom, if (look.tilted) look.tiltDeg else 0)
             val s = scene(radius, withYards, withRoute)
             val f = if (empty) Fills(emptyList(), emptyList(), Scene.EMPTY, emptyList()) else fills(radius, withBuildings)
             println("$caption: ${s.segments} road segments, ${s.yards.size / 4} yard, ${f.buildings.size} buildings, ${f.green.size} green, ${f.water.size} water")
@@ -149,7 +149,7 @@ class LiveRenderCheck {
         var hom: DoubleArray? = null
         var horizon = 0f
         if (tilted) {
-            val ahead = MapGeometry.tiltAheadM(rangeM) * scale
+            val ahead = MapGeometry.tiltAheadM(rangeM, look.tiltDeg) * scale
             val behind = MapGeometry.TILT_BEHIND * rangeM * scale
             val groundW = MapGeometry.TILT_WIDTH * rangeM * scale
             left = carX - groundW / 2f
@@ -244,7 +244,7 @@ class LiveRenderCheck {
             ),
         )
         s.street?.let {
-            svg.append("<text x='$half' y='${side - side * 0.05f}' text-anchor='middle' font-size='${side * 0.062f}' fill='white' style='text-shadow:0 0 5px #000,0 0 3px #000'>$it</text>")
+            svg.append("<text x='$half' y='${side - side * (if (look.circle) 0.13f else 0.05f)}' text-anchor='middle' font-size='${side * 0.062f}' fill='white' style='text-shadow:0 0 5px #000,0 0 3px #000'>$it</text>")
         }
         svg.append("</g></svg>")
         return svg.toString()

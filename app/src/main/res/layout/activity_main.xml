@@ -676,6 +676,206 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content" />
 
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:text="Маршрут и улица"
+            android:textSize="16sp"
+            android:textStyle="bold" />
+
+        <Switch
+            android:id="@+id/switchMapRoute"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="Подсветка дороги до манёвра Навигатора"
+            android:textSize="16sp" />
+
+        <Switch
+            android:id="@+id/switchMapStreetName"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="Название улицы под картой"
+            android:textSize="16sp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Навигатор не сообщает ни маршрут, ни точку назначения — только «через 350 м на такую-то улицу». Карта выделяет цветом дорогу впереди на это расстояние, ставит метку в месте манёвра и подсвечивает названную улицу. Где место поворота найти не удалось, линия идёт только до ближайшей спорной развилки, без метки. Нужны включённые «Подсказки навигатора»."
+            android:textSize="13sp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:text="Ориентиры"
+            android:textSize="16sp"
+            android:textStyle="bold" />
+
+        <Switch
+            android:id="@+id/switchMapLand"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="Вода и парки"
+            android:textSize="16sp" />
+
+        <Switch
+            android:id="@+id/switchMapBuildings"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="Здания"
+            android:textSize="16sp" />
+
+        <Switch
+            android:id="@+id/switchMapYards"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="Дворовые проезды"
+            android:textSize="16sp" />
+
+        <Switch
+            android:id="@+id/switchMapOneWay"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="Стрелки на односторонних улицах"
+            android:textSize="16sp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Здания и дворовые проезды — тяжёлые слои: в плотном городе каждый добавляет до 1,5–2 МБ загрузки на участок 3×3 км, поэтому сначала выключены. Вода и парки лёгкие."
+            android:textSize="13sp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:text="Вид"
+            android:textSize="16sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/labelMapTilt"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp" />
+
+        <SeekBar
+            android:id="@+id/seekMapTilt"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <Switch
+            android:id="@+id/switchMapCircle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="Круглая карта с ободком"
+            android:textSize="16sp" />
+
+        <Switch
+            android:id="@+id/switchMapNorthUp"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="Север вверху (вращается стрелка, а не карта)"
+            android:textSize="16sp" />
+
+        <Switch
+            android:id="@+id/switchMapAutoZoom"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="Отдалять карту с ростом скорости"
+            android:textSize="16sp" />
+
+        <TextView
+            android:id="@+id/labelMapThickness"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp" />
+
+        <SeekBar
+            android:id="@+id/seekMapThickness"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <TextView
+            android:id="@+id/labelMapRoadColor"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp" />
+
+        <SeekBar
+            android:id="@+id/seekMapRoadColor"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <TextView
+            android:id="@+id/labelMapRouteColor"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp" />
+
+        <SeekBar
+            android:id="@+id/seekMapRouteColor"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:text="Загрузка области заранее"
+            android:textSize="16sp"
+            android:textStyle="bold" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/buttonMapArea5"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="5 км" />
+
+            <Button
+                android:id="@+id/buttonMapArea10"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="10 км" />
+
+            <Button
+                android:id="@+id/buttonMapArea20"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="20 км" />
+
+            <Button
+                android:id="@+id/buttonMapAreaStop"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Остановить" />
+        </LinearLayout>
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Скачивает включённые слои вокруг машины, чтобы карта не зависела от связи. Идёт в фоне, пока полоса работает (экран настроек держать открытым не нужно), и продолжается после выключения машины. Серверы общественные и небыстрые: 20 км — около 190 участков, только дороги — примерно полчаса; со зданиями и дворами — в разы дольше."
+            android:textSize="13sp" />
+
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

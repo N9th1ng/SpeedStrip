@@ -33,8 +33,12 @@ class MapGeometryTest {
         assertEquals(500f, MapGeometry.selectRadiusM(300, autoZoom = false), 0.01f)
         assertEquals(450f, MapGeometry.rangeM(300, 180f, tilted = true), 0.01f)
         // Tilted: 990 m ahead and 675 m to each side at the widest range, plus the margin.
-        assertEquals(1398.2f, MapGeometry.selectRadiusM(300, tilted = true), 0.5f)
-        assertEquals(1500f, MapGeometry.tiltAheadM(900f), 0.01f)
+        assertEquals(1398.2f, MapGeometry.selectRadiusM(300, tiltDeg = 50), 0.5f)
+        assertEquals(1500f, MapGeometry.tiltAheadM(900f, 30), 0.01f)
+        // Leaned back steeply the map looks further ahead, so that the top of the window is not empty.
+        assertEquals(660f, MapGeometry.tiltAheadM(300f, 50), 0.01f)
+        assertEquals(900f, MapGeometry.tiltAheadM(300f, 60), 0.01f)
+        assertTrue(MapGeometry.selectRadiusM(300, tiltDeg = 60) > MapGeometry.selectRadiusM(300, tiltDeg = 50))
     }
 
     @Test fun selectsNearbySegmentsInMetres() {

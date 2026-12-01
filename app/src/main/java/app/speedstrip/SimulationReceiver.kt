@@ -61,6 +61,30 @@ class SimulationReceiver : BroadcastReceiver() {
         if (extras.containsKey("map_y")) prefs.mapYPercent = extras.getInt("map_y")
         if (extras.containsKey("map_size")) prefs.mapSizePercent = extras.getInt("map_size")
         if (extras.containsKey("map_range")) prefs.mapRangeM = extras.getInt("map_range")
+        // Its look and layers: --ei map_tilt 50 --ez map_circle true --ez map_north true
+        // --ez map_land true --ez map_buildings true --ez map_yards true
+        if (extras.containsKey("map_tilt")) prefs.mapTilt = extras.getInt("map_tilt").coerceIn(0, 60)
+        if (extras.containsKey("map_circle")) prefs.mapCircle = extras.getBoolean("map_circle")
+        if (extras.containsKey("map_north")) prefs.mapNorthUp = extras.getBoolean("map_north")
+        if (extras.containsKey("map_land")) prefs.mapLand = extras.getBoolean("map_land")
+        if (extras.containsKey("map_buildings")) prefs.mapBuildings = extras.getBoolean("map_buildings")
+        if (extras.containsKey("map_yards")) prefs.mapYards = extras.getBoolean("map_yards")
+        // A made-up Navigator hint for the route highlight, shown for 10 minutes:
+        // --es navi_distance "350 м" --es navi_street "ул. Покровка" --es navi_side right
+        if (extras.containsKey("navi_distance") || extras.containsKey("navi_street")) {
+            val side = when (extras.getString("navi_side")) {
+                "left" -> app.speedstrip.navi.Side.LEFT
+                "right" -> app.speedstrip.navi.Side.RIGHT
+                else -> app.speedstrip.navi.Side.UNKNOWN
+            }
+            LiveState.naviPreview = app.speedstrip.navi.NaviHint(
+                app.speedstrip.navi.NaviHints.sampleArrow(), alert = false,
+                distance = extras.getString("navi_distance"), street = extras.getString("navi_street"),
+                arrival = null, source = "simulation", side = side,
+            )
+            LiveState.naviPreviewUntil = android.os.SystemClock.elapsedRealtime() + 600_000L
+            LiveState.changed()
+        }
         // Projection mode, same safety rules as the buttons: --es projection on|off
         extras.getString("projection")?.let { cmd ->
             val app = context.applicationContext

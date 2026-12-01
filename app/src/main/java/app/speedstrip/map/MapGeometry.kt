@@ -40,8 +40,14 @@ object MapGeometry {
     /** A tilted map looks further ahead, so it zooms out less with speed. */
     const val ZOOM_MAX_TILTED = 1.5f
 
-    /** A tilted map shows this many ranges ahead of the car (but no more than [TILT_AHEAD_MAX_M]), ... */
+    /**
+     * A tilted map shows this many ranges ahead of the car, more when leaned back beyond
+     * [TILT_STEEP_FROM] degrees (else the top of the window would stay empty), but no more than
+     * [TILT_AHEAD_MAX_M], ...
+     */
     const val TILT_AHEAD = 2.2f
+    const val TILT_AHEAD_STEEP = 3.0f
+    const val TILT_STEEP_FROM = 50
     const val TILT_AHEAD_MAX_M = 1500f
 
     /** ...this many behind it, and is this many ranges wide. */
@@ -69,14 +75,18 @@ object MapGeometry {
         return base * (1f + ((if (tilted) ZOOM_MAX_TILTED else ZOOM_MAX) - 1f) * t)
     }
 
-    /** Metres of road ahead of the car a tilted map shows at the range [rangeM]. */
-    fun tiltAheadM(rangeM: Float): Float = minOf(rangeM * TILT_AHEAD, TILT_AHEAD_MAX_M)
+    /** Metres of road ahead of the car a map tilted by [tiltDeg] shows at the range [rangeM]. */
+    fun tiltAheadM(rangeM: Float, tiltDeg: Int): Float {
+        val steep = ((tiltDeg - TILT_STEEP_FROM) / (MAX_TILT - TILT_STEEP_FROM).toFloat()).coerceIn(0f, 1f)
+        return minOf(rangeM * (TILT_AHEAD + (TILT_AHEAD_STEEP - TILT_AHEAD) * steep), TILT_AHEAD_MAX_M)
+    }
 
     /** The largest distance from the car the map can ask data for, plus what the car covers between two selections. */
-    fun selectRadiusM(baseM: Int, autoZoom: Boolean = true, tilted: Boolean = false): Float {
+    fun selectRadiusM(baseM: Int, autoZoom: Boolean = true, tiltDeg: Int = 0): Float {
+        val tilted = tiltDeg > 0
         val range = rangeM(baseM, ZOOM_TO_KMH, autoZoom, tilted)
         if (!tilted) return range + 200f
-        val ahead = tiltAheadM(range)
+        val ahead = tiltAheadM(range, tiltDeg)
         val half = range * TILT_WIDTH / 2f
         return Math.sqrt((ahead * ahead + half * half).toDouble()).toFloat() + 200f
     }
