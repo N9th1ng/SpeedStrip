@@ -21,12 +21,13 @@ class NaviHintParserTest {
                 text("content", "titleView", "350 м"),
                 text("content", "descriptionView", "улица Ленина"),
                 text("big", "timeOfArrivalView", "18:40"),
+                text("big", "remainingTimeView", "25 мин"),
             )
         )
         assertEquals(
             NaviHintText(
                 iconLayout = "content", iconId = "primaryIconTinted", alert = false,
-                distance = "350 м", street = "улица Ленина", arrival = "18:40",
+                distance = "350 м", street = "улица Ленина", arrival = "18:40", remainingTime = "25 мин",
             ),
             hint,
         )

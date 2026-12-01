@@ -6,7 +6,14 @@ import android.view.WindowManager
 import app.speedstrip.car.BsdSides
 
 /** What the blind-spot edge windows look like on a display. */
-data class EdgeSpec(val displayW: Int, val displayH: Int, val slantPercent: Int, val alarmWidthPercent: Int)
+data class EdgeSpec(
+    val displayW: Int,
+    val displayH: Int,
+    val slantPercent: Int,
+    val quietWidthPercent: Int,
+    val alarmWidthPercent: Int,
+    val brightnessPercent: Int,
+)
 
 /** The two blind-spot edge windows (left and right) on the display that shows the strip. */
 class EdgeWindows private constructor(
@@ -27,14 +34,19 @@ class EdgeWindows private constructor(
     }
 
     companion object {
-        fun specFor(display: Display, prefs: Prefs): EdgeSpec {
+        /** [night]: the system is in night mode, so the night brightness applies. */
+        fun specFor(display: Display, prefs: Prefs, night: Boolean): EdgeSpec {
             val size = DisplayTargets.size(display)
             return EdgeSpec(
                 displayW = size.x,
                 displayH = size.y,
                 slantPercent = prefs.bsdSlantPercent.coerceIn(EdgeGeometry.MIN_SLANT, EdgeGeometry.MAX_SLANT),
+                quietWidthPercent = prefs.bsdQuietWidthPercent
+                    .coerceIn(EdgeGeometry.MIN_QUIET_WIDTH, EdgeGeometry.MAX_QUIET_WIDTH),
                 alarmWidthPercent = prefs.bsdAlarmWidthPercent
                     .coerceIn(EdgeGeometry.MIN_ALARM_WIDTH, EdgeGeometry.MAX_ALARM_WIDTH),
+                brightnessPercent = (if (night) prefs.bsdBrightnessNight else prefs.bsdBrightnessDay)
+                    .coerceIn(EdgeGeometry.MIN_BRIGHTNESS, EdgeGeometry.MAX_BRIGHTNESS),
             )
         }
 
@@ -43,9 +55,11 @@ class EdgeWindows private constructor(
             val windowContext = OverlayWindow.windowContext(context, display)
             val wm = windowContext.getSystemService(Context.WINDOW_SERVICE) as WindowManager
             fun add(side: EdgeSide): BlindSpotEdgeView {
-                val r = EdgeGeometry.windowRect(side, spec.displayW, spec.displayH, spec.slantPercent, spec.alarmWidthPercent)
+                val widest = maxOf(spec.quietWidthPercent, spec.alarmWidthPercent)
+                val r = EdgeGeometry.windowRect(side, spec.displayW, spec.displayH, spec.slantPercent, widest)
                 val view = BlindSpotEdgeView(
-                    windowContext, side, spec.displayW, spec.displayH, spec.slantPercent, spec.alarmWidthPercent,
+                    windowContext, side, spec.displayW, spec.displayH, spec.slantPercent,
+                    spec.quietWidthPercent, spec.alarmWidthPercent, spec.brightnessPercent / 100f,
                 )
                 val title = "SpeedStrip edge " + if (side == EdgeSide.LEFT) "L" else "R"
                 wm.addView(view, OverlayWindow.layoutParams(display, r.left, r.top, r.width, r.height, title))

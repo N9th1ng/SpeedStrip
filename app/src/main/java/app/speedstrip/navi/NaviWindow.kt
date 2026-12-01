@@ -9,7 +9,7 @@ import app.speedstrip.OverlayWindow
 import app.speedstrip.Prefs
 
 /** What the navigator card window looks like on a display. */
-data class NaviSpec(val rect: EdgeRect, val showStreet: Boolean)
+data class NaviSpec(val rect: EdgeRect, val showStreet: Boolean, val showArrival: Boolean)
 
 /** The navigator card ([NaviHintView]) as an overlay window on the display that shows the strip. */
 class NaviWindow private constructor(
@@ -32,6 +32,7 @@ class NaviWindow private constructor(
             return NaviSpec(
                 NaviGeometry.rect(size.x, size.y, prefs.naviXPercent, prefs.naviYPercent, prefs.naviSizePercent),
                 prefs.naviStreet,
+                prefs.naviArrival,
             )
         }
 
@@ -40,7 +41,7 @@ class NaviWindow private constructor(
             val windowContext = OverlayWindow.windowContext(context, display)
             val wm = windowContext.getSystemService(Context.WINDOW_SERVICE) as WindowManager
             val r = spec.rect
-            val view = NaviHintView(windowContext, spec.showStreet)
+            val view = NaviHintView(windowContext, spec.showStreet, spec.showArrival)
             wm.addView(view, OverlayWindow.layoutParams(display, r.left, r.top, r.width, r.height, "SpeedStrip navi"))
             return NaviWindow(display.displayId, spec, wm, view)
         }

@@ -16,9 +16,21 @@ class EdgeGeometryTest {
     }
 
     @Test fun bandWidthDependsOnLevel() {
-        assertEquals(0f, EdgeGeometry.bandWidthPx(BsdLevel.NONE, 1920, 6), 1e-3f)
-        assertEquals(46.08f, EdgeGeometry.bandWidthPx(BsdLevel.QUIET, 1920, 6), 1e-3f)
-        assertEquals(115.2f, EdgeGeometry.bandWidthPx(BsdLevel.ALARM, 1920, 6), 1e-3f)
+        assertEquals(0f, EdgeGeometry.bandWidthPx(BsdLevel.NONE, 1920, 5, 7), 1e-3f)
+        assertEquals(96f, EdgeGeometry.bandWidthPx(BsdLevel.QUIET, 1920, 5, 7), 1e-3f)
+        assertEquals(134.4f, EdgeGeometry.bandWidthPx(BsdLevel.ALARM, 1920, 5, 7), 1e-3f)
+    }
+
+    @Test fun bladeIsPointedAtTheEndsAndFullInTheMiddle() {
+        assertEquals(0f, EdgeGeometry.bladeProfile(0f), 1e-6f)
+        assertEquals(0f, EdgeGeometry.bladeProfile(1f), 1e-6f)
+        assertEquals(1f, EdgeGeometry.bladeProfile(0.5f), 1e-6f)
+        assertEquals(1f, EdgeGeometry.bladeProfile(EdgeGeometry.TAPER), 1e-6f)
+        assertEquals(0.5f, EdgeGeometry.bladeProfile(EdgeGeometry.TAPER / 2), 1e-4f)
+    }
+
+    @Test fun bladeIsSymmetric() {
+        assertEquals(EdgeGeometry.bladeProfile(0.1f), EdgeGeometry.bladeProfile(0.9f), 1e-5f)
     }
 
     @Test fun zeroSlantStillLeavesRoomForTheBand() {

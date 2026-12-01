@@ -87,8 +87,14 @@ class MainActivity : Activity() {
     private lateinit var switchBsdEdges: Switch
     private lateinit var labelBsdSlant: TextView
     private lateinit var seekBsdSlant: SeekBar
+    private lateinit var labelBsdQuietWidth: TextView
+    private lateinit var seekBsdQuietWidth: SeekBar
     private lateinit var labelBsdWidth: TextView
     private lateinit var seekBsdWidth: SeekBar
+    private lateinit var labelBsdBrightDay: TextView
+    private lateinit var seekBsdBrightDay: SeekBar
+    private lateinit var labelBsdBrightNight: TextView
+    private lateinit var seekBsdBrightNight: SeekBar
     private lateinit var switchBlindSpotDiag: Switch
     private lateinit var textBlindSpot: TextView
     private lateinit var textBlindSpotChanges: TextView
@@ -200,8 +206,14 @@ class MainActivity : Activity() {
         switchBsdEdges = findViewById(R.id.switchBsdEdges)
         labelBsdSlant = findViewById(R.id.labelBsdSlant)
         seekBsdSlant = findViewById(R.id.seekBsdSlant)
+        labelBsdQuietWidth = findViewById(R.id.labelBsdQuietWidth)
+        seekBsdQuietWidth = findViewById(R.id.seekBsdQuietWidth)
         labelBsdWidth = findViewById(R.id.labelBsdWidth)
         seekBsdWidth = findViewById(R.id.seekBsdWidth)
+        labelBsdBrightDay = findViewById(R.id.labelBsdBrightDay)
+        seekBsdBrightDay = findViewById(R.id.seekBsdBrightDay)
+        labelBsdBrightNight = findViewById(R.id.labelBsdBrightNight)
+        seekBsdBrightNight = findViewById(R.id.seekBsdBrightNight)
         switchBlindSpotDiag = findViewById(R.id.switchBlindSpotDiag)
         textBlindSpot = findViewById(R.id.textBlindSpot)
         textBlindSpotChanges = findViewById(R.id.textBlindSpotChanges)
@@ -643,9 +655,21 @@ class MainActivity : Activity() {
             prefs.bsdSlantPercent = it
         }
         bindPercent(
+            seekBsdQuietWidth, EdgeGeometry.MIN_QUIET_WIDTH, EdgeGeometry.MAX_QUIET_WIDTH,
+            { prefs.bsdQuietWidthPercent }, renderBsd,
+        ) { prefs.bsdQuietWidthPercent = it }
+        bindPercent(
             seekBsdWidth, EdgeGeometry.MIN_ALARM_WIDTH, EdgeGeometry.MAX_ALARM_WIDTH,
             { prefs.bsdAlarmWidthPercent }, renderBsd,
         ) { prefs.bsdAlarmWidthPercent = it }
+        bindPercent(
+            seekBsdBrightDay, EdgeGeometry.MIN_BRIGHTNESS, EdgeGeometry.MAX_BRIGHTNESS,
+            { prefs.bsdBrightnessDay }, renderBsd,
+        ) { prefs.bsdBrightnessDay = it }
+        bindPercent(
+            seekBsdBrightNight, EdgeGeometry.MIN_BRIGHTNESS, EdgeGeometry.MAX_BRIGHTNESS,
+            { prefs.bsdBrightnessNight }, renderBsd,
+        ) { prefs.bsdBrightnessNight = it }
         renderBsdLabels()
         findViewById<Button>(R.id.buttonBsdPreviewQuiet).setOnClickListener {
             previewBsd(BsdSides(BsdLevel.QUIET, BsdLevel.NONE))
@@ -674,7 +698,11 @@ class MainActivity : Activity() {
 
     private fun renderBsdLabels() {
         labelBsdSlant.text = "Наклон края: ${prefs.bsdSlantPercent} % ширины экрана"
-        labelBsdWidth.text = "Ширина тревоги: ${prefs.bsdAlarmWidthPercent} % ширины экрана"
+        labelBsdQuietWidth.text = "Ширина жёлтого маркера: ${prefs.bsdQuietWidthPercent} % ширины экрана"
+        labelBsdWidth.text = "Ширина красного маркера: ${prefs.bsdAlarmWidthPercent} % ширины экрана"
+        val night = NightMode.isNight(resources.configuration)
+        labelBsdBrightDay.text = "Яркость днём: ${prefs.bsdBrightnessDay} %" + (if (!night) " (действует сейчас)" else "")
+        labelBsdBrightNight.text = "Яркость ночью: ${prefs.bsdBrightnessNight} %" + (if (night) " (действует сейчас)" else "")
     }
 
     /** Shows [sides] on the cluster for a few seconds (the service draws it). */
@@ -722,6 +750,10 @@ class MainActivity : Activity() {
         }
         switchNaviStreet.isChecked = prefs.naviStreet
         switchNaviStreet.setOnCheckedChangeListener { _, checked -> prefs.naviStreet = checked }
+        findViewById<Switch>(R.id.switchNaviArrival).apply {
+            isChecked = prefs.naviArrival
+            setOnCheckedChangeListener { _, checked -> prefs.naviArrival = checked }
+        }
         val relabel = { renderNaviLabels() }
         bindPercent(seekNaviX, 0, 100, { prefs.naviXPercent }, relabel) { prefs.naviXPercent = it }
         bindPercent(seekNaviY, 0, 100, { prefs.naviYPercent }, relabel) { prefs.naviYPercent = it }
@@ -762,7 +794,7 @@ class MainActivity : Activity() {
             else -> {
                 LiveState.naviPreview = NaviHint(
                     NaviHints.sampleArrow(), alert = false, distance = "350 м", street = "улица Примерная",
-                    arrival = null, source = "preview",
+                    arrival = "14:32", source = "preview", remainingTime = "18 мин",
                 )
                 LiveState.naviPreviewUntil = SystemClock.elapsedRealtime() + NAVI_PREVIEW_MS
                 LiveState.changed()

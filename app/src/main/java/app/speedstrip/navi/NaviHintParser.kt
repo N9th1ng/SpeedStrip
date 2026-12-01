@@ -9,7 +9,8 @@ data class NaviView(val layout: String, val id: String?, val text: String?, val 
 /**
  * What the cluster card shows, read from the views: the image view to draw ([iconLayout], [iconId]),
  * whether that image is a road-alert badge (a camera...) rather than the maneuver arrow, the distance
- * to the maneuver (or to the alert), the street (or Navigator's phrase about the alert) and the ETA.
+ * to the maneuver (or to the alert), the street (or Navigator's phrase about the alert) the arrival
+ * time and the travel time left.
  */
 data class NaviHintText(
     val iconLayout: String?,
@@ -18,14 +19,15 @@ data class NaviHintText(
     val distance: String?,
     val street: String?,
     val arrival: String?,
+    val remainingTime: String? = null,
 )
 
 /**
  * Reads Yandex Navigator's guidance notification. Its layout (since about version 31) has:
  * the maneuver arrow in "primaryIconTinted", a road-alert badge in "primaryIcon" (shown instead of the
  * arrow while Navigator warns about a camera), the distance in "titleView" (sometimes
- * "<distance> · <street>"), the street in "descriptionView" and the arrival time in
- * "timeOfArrivalView". The layout is not a contract: every field is optional. Pure Kotlin (unit-tested).
+ * "<distance> · <street>"), the street in "descriptionView" the arrival time in
+ * "timeOfArrivalView" and the travel time left in "remainingTimeView". The layout is not a contract: every field is optional. Pure Kotlin (unit-tested).
  */
 object NaviHintParser {
     const val ARROW = "primaryIconTinted"
@@ -33,6 +35,7 @@ object NaviHintParser {
     const val DISTANCE = "titleView"
     const val STREET = "descriptionView"
     const val ARRIVAL = "timeOfArrivalView"
+    const val REMAINING_TIME = "remainingTimeView"
 
     /** The collapsed layout first: it is what the shade shows; the others fill its gaps. */
     private val LAYOUTS = listOf("content", "big", "headsUp")
@@ -62,6 +65,7 @@ object NaviHintParser {
             distance = distance,
             street = street,
             arrival = textOf(ARRIVAL),
+            remainingTime = textOf(REMAINING_TIME),
         )
     }
 }

@@ -85,14 +85,29 @@ class Prefs(context: Context) {
         get() = sp.getInt(KEY_BSD_SLANT, EdgeGeometry.DEFAULT_SLANT)
         set(v) = sp.edit().putInt(KEY_BSD_SLANT, v).apply()
 
-    /** Width of the red alarm band, % of the display width. */
+    /** Widest width of the amber "car in the blind spot" blade, % of the display width. */
+    var bsdQuietWidthPercent: Int
+        get() = sp.getInt(KEY_BSD_QUIET_WIDTH, EdgeGeometry.DEFAULT_QUIET_WIDTH)
+        set(v) = sp.edit().putInt(KEY_BSD_QUIET_WIDTH, v).apply()
+
+    /** Widest width of the red alarm blade, % of the display width. */
     var bsdAlarmWidthPercent: Int
         get() = sp.getInt(KEY_BSD_ALARM_WIDTH, EdgeGeometry.DEFAULT_ALARM_WIDTH)
         set(v) = sp.edit().putInt(KEY_BSD_ALARM_WIDTH, v).apply()
 
+    /** Brightness of the blind-spot blades in the daytime, %. */
+    var bsdBrightnessDay: Int
+        get() = sp.getInt(KEY_BSD_BRIGHTNESS_DAY, EdgeGeometry.DEFAULT_BRIGHTNESS_DAY)
+        set(v) = sp.edit().putInt(KEY_BSD_BRIGHTNESS_DAY, v).apply()
+
+    /** The same while the system is in night mode, %. */
+    var bsdBrightnessNight: Int
+        get() = sp.getInt(KEY_BSD_BRIGHTNESS_NIGHT, EdgeGeometry.DEFAULT_BRIGHTNESS_NIGHT)
+        set(v) = sp.edit().putInt(KEY_BSD_BRIGHTNESS_NIGHT, v).apply()
+
     /** Diagnostic: read the blind-spot radar signals along with the car speed and keep a log. */
     var blindSpotDiag: Boolean
-        get() = sp.getBoolean(KEY_BLIND_SPOT_DIAG, true)
+        get() = sp.getBoolean(KEY_BLIND_SPOT_DIAG, false)
         set(v) = sp.edit().putBoolean(KEY_BLIND_SPOT_DIAG, v).apply()
 
     /** Show Yandex Navigator's next maneuver on the cluster (needs notification access). */
@@ -118,9 +133,14 @@ class Prefs(context: Context) {
         get() = sp.getInt(KEY_NAVI_SIZE, NaviGeometry.DEFAULT_SIZE)
         set(v) = sp.edit().putInt(KEY_NAVI_SIZE, v).apply()
 
+    /** Also the arrival time (and the travel time left) next to the distance. */
+    var naviArrival: Boolean
+        get() = sp.getBoolean(KEY_NAVI_ARRIVAL, true)
+        set(v) = sp.edit().putBoolean(KEY_NAVI_ARRIVAL, v).apply()
+
     /** Diagnostic: record Yandex Navigator's notifications (needs notification access). */
     var naviDiag: Boolean
-        get() = sp.getBoolean(KEY_NAVI_DIAG, true)
+        get() = sp.getBoolean(KEY_NAVI_DIAG, false)
         set(v) = sp.edit().putBoolean(KEY_NAVI_DIAG, v).apply()
 
     // Strip position on the target display, in % of its size (the visible area of BYD's surface varies).
@@ -207,12 +227,16 @@ class Prefs(context: Context) {
         const val KEY_NAVI_DIAG = "navi_diag"
         const val KEY_NAVI_HINTS = "navi_hints"
         const val KEY_NAVI_STREET = "navi_street"
+        const val KEY_NAVI_ARRIVAL = "navi_arrival"
         const val KEY_NAVI_X = "navi_x"
         const val KEY_NAVI_Y = "navi_y"
         const val KEY_NAVI_SIZE = "navi_size"
         const val KEY_BSD_EDGES = "bsd_edges"
         const val KEY_BSD_SLANT = "bsd_slant"
+        const val KEY_BSD_QUIET_WIDTH = "bsd_quiet_width"
         const val KEY_BSD_ALARM_WIDTH = "bsd_alarm_width"
+        const val KEY_BSD_BRIGHTNESS_DAY = "bsd_brightness_day"
+        const val KEY_BSD_BRIGHTNESS_NIGHT = "bsd_brightness_night"
         const val KEY_STRIP_X = "strip_x"
         const val KEY_STRIP_WIDTH = "strip_width"
         const val KEY_STRIP_Y = "strip_y"

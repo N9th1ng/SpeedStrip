@@ -9,6 +9,7 @@ import android.graphics.Path
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffColorFilter
 import android.graphics.drawable.Drawable
+import android.os.SystemClock
 import android.service.notification.StatusBarNotification
 import android.util.Log
 import android.widget.ImageView
@@ -19,6 +20,7 @@ import kotlin.math.roundToInt
 /**
  * What the cluster card shows now. [icon] is ready to draw: the maneuver arrow already white, a road
  * alert badge (camera...) in its own colors; null when the navigator sent none (older versions).
+ * [lastArrow] comes only with an alert: the maneuver arrow seen shortly before the badge replaced it.
  */
 data class NaviHint(
     val icon: Bitmap?,
@@ -27,6 +29,8 @@ data class NaviHint(
     val street: String?,
     val arrival: String?,
     val source: String,
+    val remainingTime: String? = null,
+    val lastArrow: Bitmap? = null,
 )
 
 /**
@@ -37,8 +41,15 @@ object NaviHints {
     /** Side of the square the icon is drawn into; the card scales it. */
     private const val ICON_PX = 192
 
+    /** How long the last maneuver arrow stays next to an alert badge. */
+    private const val LAST_ARROW_MS = 30_000L
+
     /** The notification the current hint came from ("<package>|<id tag>"). */
     private var currentId: String? = null
+
+    /** The latest maneuver arrow and when it was seen, to keep it next to an alert badge. */
+    private var lastArrow: Bitmap? = null
+    private var lastArrowAt = 0L
 
     fun onPosted(sbn: StatusBarNotification, layouts: List<NaviViews.Layout>) {
         val id = idOf(sbn)
@@ -54,7 +65,17 @@ object NaviHints {
                 .getOrNull()
         }
         currentId = id
-        LiveState.naviHint = NaviHint(icon, text.alert, text.distance, text.street, text.arrival, sbn.packageName)
+        val now = SystemClock.elapsedRealtime()
+        if (!text.alert && icon != null) {
+            lastArrow = icon
+            lastArrowAt = now
+        }
+        // The maneuver may be over by the time a long alert ends, so the kept arrow expires.
+        val kept = lastArrow?.takeIf { text.alert && now - lastArrowAt <= LAST_ARROW_MS }
+        LiveState.naviHint = NaviHint(
+            icon, text.alert, text.distance, text.street, text.arrival, sbn.packageName,
+            remainingTime = text.remainingTime, lastArrow = kept,
+        )
         LiveState.changed()
     }
 
@@ -64,6 +85,7 @@ object NaviHints {
 
     fun clear() {
         currentId = null
+        lastArrow = null
         if (LiveState.naviHint != null) {
             LiveState.naviHint = null
             LiveState.changed()

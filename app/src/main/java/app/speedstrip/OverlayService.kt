@@ -12,6 +12,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.content.pm.ServiceInfo
 import android.graphics.Color
 import android.hardware.display.DisplayManager
@@ -175,6 +176,12 @@ class OverlayService : Service() {
             }
         }
         return START_STICKY
+    }
+
+    /** Day or night mode changed: the blind-spot blades switch their brightness. */
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        if (!destroyed) updateOutput()
     }
 
     override fun onDestroy() {
@@ -438,7 +445,7 @@ class OverlayService : Service() {
             removeEdges()
             return
         }
-        val spec = EdgeWindows.specFor(display, prefs)
+        val spec = EdgeWindows.specFor(display, prefs, NightMode.isNight(resources.configuration))
         val current = edges
         if (current != null && current.displayId == display.displayId && current.spec == spec) return
         removeEdges()
@@ -617,8 +624,9 @@ class OverlayService : Service() {
                 if (live) startSource() // the helper reads the LCA levels only while the edges are on
                 updateOutput()
             }
-            Prefs.KEY_BSD_SLANT, Prefs.KEY_BSD_ALARM_WIDTH,
-            Prefs.KEY_NAVI_HINTS, Prefs.KEY_NAVI_STREET,
+            Prefs.KEY_BSD_SLANT, Prefs.KEY_BSD_QUIET_WIDTH, Prefs.KEY_BSD_ALARM_WIDTH,
+            Prefs.KEY_BSD_BRIGHTNESS_DAY, Prefs.KEY_BSD_BRIGHTNESS_NIGHT,
+            Prefs.KEY_NAVI_HINTS, Prefs.KEY_NAVI_STREET, Prefs.KEY_NAVI_ARRIVAL,
             Prefs.KEY_NAVI_X, Prefs.KEY_NAVI_Y, Prefs.KEY_NAVI_SIZE -> updateOutput()
             Prefs.KEY_USE_ADB -> {
                 if (live) startSource()

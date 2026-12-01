@@ -411,7 +411,7 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Тонкая жёлтая полоска у края — машина в слепой зоне с этой стороны. Широкая красная мигающая — машина в зоне и включён поворотник в её сторону. Нужны ADB машины и способ вывода «Оверлей»."
+            android:text="Жёлтый клин вдоль края — машина в слепой зоне с этой стороны. Красный мигающий — машина в зоне и включён поворотник в её сторону. Нужны ADB машины и способ вывода «Оверлей»."
             android:textSize="13sp" />
 
         <TextView
@@ -426,6 +426,17 @@
             android:layout_height="wrap_content" />
 
         <TextView
+            android:id="@+id/labelBsdQuietWidth"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp" />
+
+        <SeekBar
+            android:id="@+id/seekBsdQuietWidth"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <TextView
             android:id="@+id/labelBsdWidth"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -433,6 +444,28 @@
 
         <SeekBar
             android:id="@+id/seekBsdWidth"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <TextView
+            android:id="@+id/labelBsdBrightDay"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp" />
+
+        <SeekBar
+            android:id="@+id/seekBsdBrightDay"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <TextView
+            android:id="@+id/labelBsdBrightNight"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp" />
+
+        <SeekBar
+            android:id="@+id/seekBsdBrightNight"
             android:layout_width="match_parent"
             android:layout_height="wrap_content" />
 
@@ -480,10 +513,18 @@
             android:text="Показывать улицу под расстоянием"
             android:textSize="16sp" />
 
+        <Switch
+            android:id="@+id/switchNaviArrival"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="Показывать время прибытия рядом с расстоянием"
+            android:textSize="16sp" />
+
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Карточка: стрелка следующего манёвра, расстояние до него и улица. Пока Навигатор предупреждает о камере, вместо стрелки виден её значок. Нужен Яндекс Навигатор 31.0.2 или новее, в нём: Настройки → Навигация → включить «Фоновое ведение» и «Подсказки в фоновом режиме». Доступ к уведомлениям приложение выдаёт себе само через ADB машины. Нужен способ вывода «Оверлей»."
+            android:text="Карточка: стрелка следующего манёвра, расстояние до него и улица. Пока Навигатор предупреждает о камере, вместо стрелки виден её значок, а последняя стрелка манёвра остаётся рядом, меньше и бледнее. Нужен Яндекс Навигатор 31.0.2 или новее, в нём: Настройки → Навигация → включить «Фоновое ведение» и «Подсказки в фоновом режиме». Доступ к уведомлениям приложение выдаёт себе само через ADB машины. Нужен способ вывода «Оверлей»."
             android:textSize="13sp" />
 
         <TextView
