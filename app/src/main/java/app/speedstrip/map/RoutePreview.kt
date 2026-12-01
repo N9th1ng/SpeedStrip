@@ -38,6 +38,7 @@ class RouteShape(val line: IntArray, val onto: List<IntArray>, val marker: IntAr
 class RoutePreview {
     private var anchor: Long? = null
     private var anchorStreet: String? = null
+    private var anchorSide: Side = Side.UNKNOWN
 
     /** What happened in the last [update], for the settings screen. */
     var note: String = ""
@@ -46,6 +47,7 @@ class RoutePreview {
     fun reset() {
         anchor = null
         anchorStreet = null
+        anchorSide = Side.UNKNOWN
     }
 
     /** [maxM]: how far ahead the map can show anything. */
@@ -89,26 +91,20 @@ class RoutePreview {
             for (i in walk.halves.indices) {
                 val gap = abs(walk.dist[i] - d)
                 if (gap > tol || gap >= bestGap) continue
-                if (turnsOnto(net, walk.halves[i], street).isEmpty()) continue
+                if (turnsOnto(net, walk.halves[i], street, hint.side).isEmpty()) continue
                 at = i
                 bestGap = gap
             }
             if (at >= 0) {
                 anchor = endKey(net, walk.halves[at])
                 anchorStreet = street
+                anchorSide = hint.side
             }
         }
         val name = anchorStreet
-        if (at >= 0 && name != null && turnsOnto(net, walk.halves[at], name).isNotEmpty()) {
+        if (at >= 0 && name != null && turnsOnto(net, walk.halves[at], name, anchorSide).isNotEmpty()) {
             val h = walk.halves[at]
-            var exits = turnsOnto(net, h, name)
-            if (exits.size > 1 && hint.side != Side.UNKNOWN && !hint.alert) {
-                val sided = exits.filter { e ->
-                    val t = RoadNet.turn(net.bearing(h), net.bearing(e))
-                    if (hint.side == Side.RIGHT) t > SIDE_MIN_DEG else t < -SIDE_MIN_DEG
-                }
-                if (sided.isNotEmpty()) exits = sided
-            }
+            val exits = turnsOnto(net, h, name, anchorSide)
             val length = if (exits.size == 1) ONTO_M else ONTO_BOTH_M
             val onto = exits.map { e ->
                 val w = walk(net, e, net.lengthM(e), length)
@@ -123,7 +119,7 @@ class RoutePreview {
             return null
         }
 
-        if (walk.end == End.FORK) {
+        if (walk.end == End.FORK && walk.total < d) {
             note = "спорная развилка через ${walk.total.roundToInt()} м" + (street?.let { ", «$it» не найдена" } ?: "")
             return RouteShape(polyline(net, start, walk, walk.total), emptyList(), null, Outcome.FORK)
         }
@@ -143,11 +139,24 @@ class RoutePreview {
         }
     }
 
-    /** The ways out of the end of [h] onto the street called [street], unless [h] is that street itself. */
-    private fun turnsOnto(net: RoadNet, h: Int, street: String): List<Int> {
+    /**
+     * The ways out of the end of [h] onto the street called [street], unless [h] is that street
+     * itself. With a known [side] only the ways out to that side count (and those nearly straight
+     * on): a junction where the street leaves only to the other side is not the turn Navigator
+     * means, e.g. the first carriageway of a divided road when the turn is onto the far one.
+     */
+    private fun turnsOnto(net: RoadNet, h: Int, street: String, side: Side): List<Int> {
         val own = net.name(h)
         if (own != null && StreetNames.matches(own, street)) return emptyList()
-        return net.out(h).filter { e -> net.name(e)?.let { StreetNames.matches(it, street) } == true }
+        return net.out(h).filter { e ->
+            if (net.name(e)?.let { StreetNames.matches(it, street) } != true) return@filter false
+            val t = RoadNet.turn(net.bearing(h), net.bearing(e))
+            when (side) {
+                Side.RIGHT -> t > -SIDE_MIN_DEG
+                Side.LEFT -> t < SIDE_MIN_DEG
+                Side.UNKNOWN -> true
+            }
+        }
     }
 
     private enum class End { REACHED, ROAD_ENDS, FORK }

@@ -213,7 +213,8 @@ class MapEngine(context: Context, private val prefs: Prefs) {
         var route = Scene.EMPTY
         var onto = Scene.EMPTY
         var marker: FloatArray? = null
-        if (prefs.mapStreetName || hint != null) {
+        // A failure in the new graph code must not take the plain map with it.
+        if (prefs.mapStreetName || hint != null) try {
             val graph = net?.takeIf { same(it.tiles, roads) } ?: RoadNet(roads).also { net = it }
             val match = matcher.update(graph, fix, LiveState.gear.isReverse(SystemClock.elapsedRealtime()))
             matchNote = when {
@@ -241,6 +242,17 @@ class MapEngine(context: Context, private val prefs: Prefs) {
                 onto = concat(shape.onto.map { RoadSelect.polyline(it, lat, lon) })
                 marker = shape.marker?.let { RoadSelect.point(it[0], it[1], lat, lon) }
             }
+        } catch (e: Exception) {
+            android.util.Log.w("SpeedStrip", "mini-map: road matching failed", e)
+            net = null
+            matcher.reset()
+            preview.reset()
+            street = null
+            route = Scene.EMPTY
+            onto = Scene.EMPTY
+            marker = null
+            matchNote = "ошибка: ${e.javaClass.simpleName}"
+            routeNote = "—"
         } else {
             matchNote = "—"
             routeNote = "выключена"

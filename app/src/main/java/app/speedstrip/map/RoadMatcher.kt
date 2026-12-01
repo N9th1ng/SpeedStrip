@@ -44,8 +44,8 @@ class RoadMatcher {
         var best = -1
         var bestCost = Float.MAX_VALUE
         var bestAlong = 0f
-        // The best candidate on another road (another name and another way), to judge how sure we are.
-        val costs = ArrayList<FloatArray>() // [half, cost]
+        // Every candidate, to judge afterwards how sure the choice is: [half, cost, along, length].
+        val costs = ArrayList<FloatArray>()
         for (seg in net.near(fix.lat, fix.lon, RADIUS_M)) {
             val p = net.project(seg, fix.lat, fix.lon)
             var half = -1
@@ -67,7 +67,7 @@ class RoadMatcher {
                 if (net.way(half).id == prev.wayId) cost -= SAME_WAY_BONUS
                 else if (lastNet === net && touches(net, half, prev.half)) cost -= NEXT_WAY_BONUS
             }
-            costs += floatArrayOf(half.toFloat(), cost)
+            costs += floatArrayOf(half.toFloat(), cost, p[0], p[1])
             if (cost < bestCost) {
                 best = half
                 bestCost = cost
@@ -81,19 +81,26 @@ class RoadMatcher {
         }
         val name = net.name(best)
         val id = net.way(best).id
+        // The best candidate that is another road. A stretch of the same street does not count
+        // when it is the next piece of it (it touches the chosen one) or lies ahead or behind;
+        // one that runs beside the car does: a service road often has the name of the main one.
         var other = Float.MAX_VALUE
         for (c in costs) {
             val h = c[0].toInt()
             if (net.way(h).id == id) continue
             val n = net.name(h)
-            if (n != null && n == name) continue
+            if (n != null && n == name) {
+                val beside = c[2] > ABEAM_M && c[2] < c[3] - ABEAM_M
+                if (!beside || touches(net, h, best)) continue
+            }
             if (c[1] < other) other = c[1]
         }
         val len = net.lengthM(best)
         val t = if (len <= 0f) 0.0 else (bestAlong / len).toDouble()
         val lat = (net.fromLat(best) + (net.toLat(best) - net.fromLat(best)) * t) / GeoMath.E7
         val lon = (net.fromLon(best) + (net.toLon(best) - net.fromLon(best)) * t) / GeoMath.E7
-        val confident = bestCost <= MAX_COST && other - bestCost >= MARGIN
+        // Without a course (the car has not moved yet) the direction along the road is a guess.
+        val confident = course != null && bestCost <= MAX_COST && other - bestCost >= MARGIN
         return RoadMatch(best, bestAlong, lat, lon, confident, name, id).also {
             last = it
             lastNet = net
@@ -119,6 +126,9 @@ class RoadMatcher {
         const val NEXT_WAY_BONUS = 6f
         const val MAX_COST = 30f
         const val MARGIN = 6f
+
+        /** A candidate lies beside the car when the car is abeam of it at least this far from its ends. */
+        const val ABEAM_M = 1f
     }
 }
 

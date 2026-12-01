@@ -121,6 +121,47 @@ class RoutePreviewTest {
         assertPoint(173.2 + 129.9 to 300.0 + 75.0, endOf(s.line))
     }
 
+    @Test fun theSideOfTheArrowPicksTheCarriageway() {
+        // A divided avenue crosses 300 m ahead: its near carriageway (y = 300) runs east only,
+        // the far one (y = 320) west only.
+        val net = RoadNet(
+            listOf(
+                TestRoads.tile(
+                    way(1, 0.0 to 0.0, 0.0 to 300.0, 0.0 to 320.0, 0.0 to 500.0, name = "Главная улица"),
+                    way(2, -300.0 to 300.0, 0.0 to 300.0, 300.0 to 300.0, name = "Широкий проспект", oneWay = true),
+                    way(3, 300.0 to 320.0, 0.0 to 320.0, -300.0 to 320.0, name = "Широкий проспект", oneWay = true),
+                ),
+            ),
+        )
+        // "In 250 m" is nearer to the first carriageway, but the arrow points left: the far one is meant.
+        val left = RoutePreview().update(net, matchAt(net, 0.0, 50.0), RouteHint(250f, "Широкий пр-т", false, Side.LEFT), 800f)!!
+        assertEquals(Outcome.ANCHOR, left.outcome)
+        assertPoint(0.0 to 320.0, endOf(left.line))
+        assertPoint(-150.0 to 320.0, endOf(left.onto.single()))
+        val right = RoutePreview().update(net, matchAt(net, 0.0, 50.0), RouteHint(270f, "Широкий пр-т", false, Side.RIGHT), 800f)!!
+        assertPoint(0.0 to 300.0, endOf(right.line))
+        assertPoint(150.0 to 300.0, endOf(right.onto.single()))
+        // Without a side the nearer junction is taken.
+        val unknown = RoutePreview().update(net, matchAt(net, 0.0, 50.0), RouteHint(250f, "Широкий пр-т", false, Side.UNKNOWN), 800f)!!
+        assertPoint(0.0 to 300.0, endOf(unknown.line))
+    }
+
+    @Test fun aForkBeyondTheManeuverDoesNotHideIt() {
+        val fork = RoadNet(
+            listOf(
+                TestRoads.tile(
+                    way(1, 0.0 to 0.0, 0.0 to 200.0, name = "Шоссе"),
+                    way(2, 0.0 to 200.0, -62.0 to 493.0),
+                    way(3, 0.0 to 200.0, 62.0 to 493.0),
+                ),
+            ),
+        )
+        // "In 120 m" from 50 m: the fork at 200 m is past the maneuver (within its tolerance, though).
+        val s = RoutePreview().update(fork, matchAt(fork, 0.0, 50.0), RouteHint(120f, null, false, Side.UNKNOWN), 800f)!!
+        assertEquals(Outcome.AHEAD_MARK, s.outcome)
+        assertPoint(0.0 to 170.0, endOf(s.line))
+    }
+
     @Test fun beyondTheMapTheLineHasNoMarker() {
         val s = RoutePreview().update(town, matchAt(town, 0.0, 50.0), RouteHint(5000f, null, false, Side.UNKNOWN), 300f)!!
         assertEquals(Outcome.AHEAD_ONLY, s.outcome)

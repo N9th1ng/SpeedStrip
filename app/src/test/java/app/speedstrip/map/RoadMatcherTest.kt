@@ -89,6 +89,33 @@ class RoadMatcherTest {
         assertFalse(RoadMatcher().update(net, fix(3.2, 100.0, 0f), false)!!.confident)
     }
 
+    @Test fun aServiceRoadWithTheSameNameBesideTheCarIsADoubt() {
+        // The main road and its service road 7 m apart, both called the same, the car between them.
+        val net = net(
+            way(1, 0.0 to 0.0, 0.0 to 150.0, name = "Проспект", oneWay = true),
+            way(2, 0.0 to 150.0, 0.0 to 300.0, name = "Проспект", oneWay = true),
+            way(3, 7.0 to 0.0, 7.0 to 300.0, name = "Проспект", oneWay = true),
+        )
+        assertFalse(RoadMatcher().update(net, fix(3.4, 100.0, 0f), false)!!.confident)
+        // Right on the main road it is trusted, also where one piece of it ends and the next begins.
+        assertTrue(RoadMatcher().update(net, fix(-4.0, 100.0, 0f), false)!!.confident)
+        assertTrue(RoadMatcher().update(net, fix(-4.0, 150.5, 0f), false)!!.confident)
+    }
+
+    @Test fun withoutACourseTheMatchIsNotTrusted() {
+        val net = net(way(1, 0.0 to 0.0, 0.0 to 300.0, name = "Главная"))
+        // The car has not moved since the start: which way it faces along the street is unknown.
+        val m = RoadMatcher()
+        val standing = m.update(net, fix(1.0, 100.0, bearing = null, speedMs = 0f), false)!!
+        assertEquals("Главная", standing.name)
+        assertFalse(standing.confident)
+        assertFalse(m.update(net, fix(1.0, 100.0, bearing = 180f, speedMs = 0.4f), false)!!.confident)
+        // Once it drives, the course settles it.
+        val driving = m.update(net, fix(1.0, 95.0, bearing = 180f, speedMs = 5f), false)!!
+        assertTrue(driving.confident)
+        assertEquals(1, driving.half and 1)
+    }
+
     @Test fun standingStillOrReversingKeepsTheMatch() {
         val net = net(
             way(1, 0.0 to 0.0, 0.0 to 200.0, name = "Главная"),
