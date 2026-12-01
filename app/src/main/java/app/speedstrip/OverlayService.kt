@@ -601,10 +601,12 @@ class OverlayService : Service() {
             val inGear = preview || gear == Gear.MOVING
             val moving = inGear ||
                 (gear == Gear.UNKNOWN && lastMovedAt != 0L && now - lastMovedAt < MOVED_KEEP_MS)
-            window.setShown(moving)
             val ready = engine.ready(now)
-            if (moving && ready && window.displayId != Display.DEFAULT_DISPLAY) mapDrawnAt = now
-            hide = prefs.mapHideTyres && inGear && mapDrawnAt != 0L && now - mapDrawnAt <= DRAWN_GRACE_MS
+            if (moving && ready) mapDrawnAt = now
+            // Nothing is drawn without roads: a lone arrow over the tyre panel helps nobody.
+            val drawn = moving && mapDrawnAt != 0L && now - mapDrawnAt <= DRAWN_GRACE_MS
+            window.setShown(drawn)
+            hide = prefs.mapHideTyres && inGear && drawn && window.displayId != Display.DEFAULT_DISPLAY
             LiveState.mapStatus = when {
                 !moving && gear == Gear.PARK -> "скрыта: передача P"
                 !moving -> "скрыта: передача неизвестна, машина не едет"

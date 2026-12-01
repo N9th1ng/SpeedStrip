@@ -7,8 +7,14 @@ package app.speedstrip.car
  * as the shell user (`service call autoservice 6 ...`, transaction 6 = setInt: device, fid, value).
  * The firmware drops the status after a few seconds, so it is written again whenever it falls.
  *
- * The numbers and values are facts from the BYDMate research (its "HUD method 2"); they are fallbacks,
- * the helper looks the fids up by name in the firmware first. Pure Kotlin (unit-tested).
+ * The numbers and values are facts from the BYDMate research (its "HUD method 2"). The helper looks the
+ * fids up by name in the firmware first and falls back to these numbers.
+ *
+ * Checked on the Han (2026-12-01): the firmware has none of these names, but the status number works.
+ * It read 4, a write of 2 removed the tyre panel at once, and the status then stayed 2 for the whole
+ * minute it was watched: this car does not drop it. So the status is written by its fallback number
+ * without asking; the three extra flags are not confirmed and still need the switch.
+ * Pure Kotlin (unit-tested).
  */
 object TyreHide {
     const val TX_SET_INT = 6
@@ -73,9 +79,17 @@ object TyreHide {
 
     /** What `service call` printed. */
     sealed interface Reply {
-        /** A reply parcel: the AIDL exception header (0 = none) and the returned value, if any. */
+        /**
+         * A reply parcel: its first two words. For a read these are 0 and the value. For a write the
+         * first word is the result: the Han answered 1 to a write that worked (2026-12-01), other BYD
+         * firmware answers 0 for "already so"; a negative number is a refusal.
+         */
         data class Words(val status: Int, val value: Int?) : Reply {
-            val accepted: Boolean get() = status == 0
+            /** The car took the write. */
+            val accepted: Boolean get() = status >= 0
+
+            /** The value of a read, or null when the read failed. */
+            val read: Int? get() = if (status == 0) value else null
         }
 
         /** No `autoservice` here (not a BYD head unit, e.g. the test phone). */
@@ -103,7 +117,8 @@ object TyreHide {
 
     /** Short text of a reply for the diagnostics. */
     fun describe(reply: Reply): String = when (reply) {
-        is Reply.Words -> if (reply.accepted) "принято (ответ ${reply.value ?: "—"})" else "ошибка ${reply.status}"
+        is Reply.Words -> (if (reply.accepted) "принято" else "отказ") +
+            " (ответ ${reply.status}${reply.value?.let { " $it" } ?: ""})"
         Reply.NoService -> "службы autoservice нет"
         is Reply.Bad -> "непонятный ответ: ${reply.text}"
     }

@@ -158,7 +158,9 @@ class RoadFetcher(
             }
         } catch (e: IOException) {
             rest(server, busy = false)
-            lastError = "$host: нет связи (${e.javaClass.simpleName})"
+            // The cause says why a TLS handshake failed (e.g. an unknown certificate authority).
+            val why = (e.cause?.message ?: e.message).orEmpty().take(70)
+            lastError = "$host: нет связи (${e.javaClass.simpleName}${if (why.isBlank()) "" else ": $why"})"
         }
         return true
     }

@@ -830,7 +830,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:text="Разрешить запасные номера (если в прошивке нет названий)"
+            android:text="Разрешить доп. флаги по запасным номерам (в прошивке Han их названий нет)"
             android:textSize="16sp" />
 
         <TextView

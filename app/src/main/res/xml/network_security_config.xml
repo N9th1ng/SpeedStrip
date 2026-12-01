@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The mini-map's best road server, maps.mail.ru, has a certificate issued under "HARICA TLS RSA Root
+  CA 2021". Older Android trust stores do not have that root, and in the car (Android 12) the
+  connection failed with SSLHandshakeException on 2026-12-01, so the root is added here, for this one
+  host only. The file in res/raw is the root
+  from Mozilla's CA list (SHA-256 D9:5D:0E:8E:DA:79:52:5B:F9:BE:B1:1B:14:D2:10:0D:32:94:98:5F:0C:62:D9:
+  FA:BD:9C:D9:99:EC:CB:7B:1D, valid until 2045). Everything else keeps the system's trust store.
+-->
+<network-security-config>
+    <domain-config>
+        <domain includeSubdomains="false">maps.mail.ru</domain>
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="@raw/harica_tls_rsa_root_ca_2021" />
+        </trust-anchors>
+    </domain-config>
+</network-security-config>

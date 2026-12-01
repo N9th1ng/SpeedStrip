@@ -112,13 +112,8 @@ class TyreHolder(context: Context) {
                 }
                 continue
             }
-            if (!where.fromFirmware && !prefs.tyreAllowFallback) {
-                if (main) {
-                    note("номер статуса не найден в прошивке: запись запрещена (можно разрешить в диагностике)")
-                    return
-                }
-                continue
-            }
+            // The status number is confirmed on the Han; the extra flags are not, so those need the switch.
+            if (!main && !where.fromFirmware && !prefs.tyreAllowFallback) continue
             val current = LiveState.naviFlags.value(key, now)
             if (marker.none { it.key == key }) {
                 // What the car had before our first write; a flag that cannot be put back is left alone.
@@ -187,14 +182,9 @@ class TyreHolder(context: Context) {
             val def = TyreHide.NAVI.def
             val where = LiveState.naviFlags.where(TyreHide.KEY_NAVI)
                 ?: NaviFlagsTracker.Where(def.fallbackDevice, def.fallbackFid, fromFirmware = false)
-            if (!where.fromFirmware && !prefs.tyreAllowFallback) {
-                return "Номер статуса навигации не получен из прошивки (помощник не запущен или в прошивке его нет). " +
-                    "Запись по запасному номеру ${where.device}/${where.fid} запрещена — включите " +
-                    "«Разрешить запасные номера», если хотите попробовать."
-            }
             fun read() = TyreHide.parseReply(CarAdb.shell(app, TyreHide.readCommand(where.device, where.fid)))
             fun show(r: TyreHide.Reply) = when (r) {
-                is TyreHide.Reply.Words -> if (r.accepted) "${r.value}" else "ошибка ${r.status}"
+                is TyreHide.Reply.Words -> r.read?.toString() ?: "не читается (ответ ${r.status})"
                 else -> TyreHide.describe(r)
             }
             val before = read()

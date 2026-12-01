@@ -31,6 +31,19 @@ class TyreHideTest {
         assertTrue(TyreHide.parseReply("") is Reply.Bad)
     }
 
+    @Test fun writeAndReadReplies() {
+        // The Han answers 1 to a write that worked (seen on 2026-12-01), other firmware 0.
+        assertTrue(Reply.Words(1, null).accepted)
+        assertTrue(Reply.Words(0, 0).accepted)
+        assertFalse(Reply.Words(-10011, null).accepted)
+        // A read is good only with a zero first word.
+        assertEquals(4, Reply.Words(0, 4).read)
+        assertNull(Reply.Words(1, 4).read)
+        assertNull(Reply.Words(0, null).read)
+        assertEquals("принято (ответ 1)", TyreHide.describe(Reply.Words(1, null)))
+        assertEquals("отказ (ответ -1 0)", TyreHide.describe(Reply.Words(-1, 0)))
+    }
+
     @Test fun markerRoundTrip() {
         val list = listOf(
             TyreHide.Restore(TyreHide.KEY_NAVI, 1007, 1138753594, 4),
