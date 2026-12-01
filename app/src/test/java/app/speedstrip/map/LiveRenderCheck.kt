@@ -27,14 +27,15 @@ class LiveRenderCheck {
         for (tile in tiles) {
             for (server in Overpass.SERVERS) {
                 val t0 = System.currentTimeMillis()
-                val text = runCatching { post(server, Overpass.query(GeoMath.bbox(tile))) }.getOrElse { "ERR ${it.message}" }
-                val r = Overpass.parse(text, tile, System.currentTimeMillis())
+                val text = runCatching { post(server, Overpass.query(Layer.ROADS, GeoMath.bbox(tile))) }.getOrElse { "ERR ${it.message}" }
+                val r = Overpass.parse(Layer.ROADS, text, tile, System.currentTimeMillis())
                 val ms = System.currentTimeMillis() - t0
                 if (r is Overpass.Result.Ok) {
-                    val bytes = RoadTileCodec.encode(r.tile)
-                    println("$tile from ${URL(server).host}: ${text.length} chars, ${r.tile.segments} segments, cache file ${bytes.size} bytes, $ms ms")
-                    check(RoadTileCodec.decode(bytes)!!.segments == r.tile.segments)
-                    loaded += r.tile
+                    val roads = r.data as RoadTile
+                    val bytes = TileCodec.encode(roads)
+                    println("$tile from ${URL(server).host}: ${text.length} chars, ${roads.ways.size} ways, ${roads.segments} segments, ${roads.names.size} names, cache file ${bytes.size} bytes, $ms ms")
+                    check((TileCodec.decode(bytes) as RoadTile).segments == roads.segments)
+                    loaded += roads
                     break
                 }
                 println("$tile from ${URL(server).host}: rejected (${(r as Overpass.Result.Rejected).why}), $ms ms")

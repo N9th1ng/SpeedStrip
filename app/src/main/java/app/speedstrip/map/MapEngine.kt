@@ -73,7 +73,7 @@ class MapEngine(context: Context, private val prefs: Prefs) {
         lastFix = fix
         val need = maxOf(NEED_RADIUS_M, MapGeometry.selectRadiusM(prefs.mapRangeM) + 300.0)
         wanted = GeoMath.tilesAround(fix.lat, fix.lon, need)
-        fetcher.want(wanted)
+        fetcher.want(wanted.map { Need(Layer.ROADS, it) })
         reselect()
         if (first) LiveState.changed()
     }
@@ -90,7 +90,7 @@ class MapEngine(context: Context, private val prefs: Prefs) {
             exec.execute {
                 try {
                     val fix = lastFix ?: return@execute
-                    val tiles = wanted.mapNotNull { cache.inMemory(it) }
+                    val tiles = wanted.mapNotNull { cache.roads(it) }
                     val picked = RoadSelect.near(tiles, fix.lat, fix.lon, MapGeometry.selectRadiusM(prefs.mapRangeM))
                     roads = picked
                     main.post { onRoads?.invoke(picked) }
@@ -107,7 +107,7 @@ class MapEngine(context: Context, private val prefs: Prefs) {
     fun ready(nowMs: Long): Boolean {
         val fix = lastFix ?: return false
         val age = fixAgeMs(nowMs) ?: return false
-        return age <= FIX_FRESH_MS && cache.inMemory(GeoMath.tileOf(fix.lat, fix.lon)) != null
+        return age <= FIX_FRESH_MS && cache.roads(GeoMath.tileOf(fix.lat, fix.lon)) != null
     }
 
     /** One line for the settings screen. */
@@ -121,7 +121,7 @@ class MapEngine(context: Context, private val prefs: Prefs) {
                 (if (f.simulated) "симуляция" else "GPS") + ", координатам ${(age * 10).roundToInt() / 10f} с"
             }
         }
-        val loaded = wanted.count { cache.inMemory(it) != null }
+        val loaded = wanted.count { cache.roads(it) != null }
         val tiles = "участков дорог $loaded из ${wanted.size}" +
             (roads?.let { ", на карте ${it.segments} отрезков" } ?: "") +
             (if (fetcher.downloaded > 0) ", скачано ${fetcher.downloaded}" else "")

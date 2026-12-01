@@ -33,12 +33,13 @@ class MapGeometryTest {
         val north100 = lat + 100.0 / GeoMath.METERS_PER_DEG_LAT
         val east2000 = lon + 2000.0 / GeoMath.metersPerDegLon(lat)
         val east2100 = lon + 2100.0 / GeoMath.metersPerDegLon(lat)
+        fun way(cls: Int, vararg pts: Int) = RoadWay(1L, cls, 0, -1, -1, pts)
         val tile = RoadTile(
-            Tile(0, 0), 0L,
+            Tile(0, 0), 0L, emptyArray(),
             arrayOf(
-                intArrayOf(e7(lat), e7(lon), e7(north100), e7(lon)),       // 100 m north of the anchor: kept
-                intArrayOf(e7(lat), e7(east2000), e7(lat), e7(east2100)),  // 2 km east: dropped
-                intArrayOf(e7(lat), e7(lon - 0.1), e7(lat), e7(east2000)), // passes through: kept
+                way(RoadTile.MINOR, e7(lat), e7(lon), e7(north100), e7(lon)),       // 100 m north of the anchor: kept
+                way(RoadTile.MIDDLE, e7(lat), e7(east2000), e7(lat), e7(east2100)), // 2 km east: dropped
+                way(RoadTile.MAJOR, e7(lat), e7(lon - 0.1), e7(lat), e7(east2000)), // passes through: kept
             ),
         )
         val roads = RoadSelect.near(listOf(tile), lat, lon, radiusM = 500f)
